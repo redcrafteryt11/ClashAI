@@ -1,0 +1,99 @@
+import time
+from pathlib import Path
+import torch
+from crki.gehirn.regeln import Zug, platz
+from crki.karten import alle
+from crki.replay.merkmale import BREITE, HOG_26, KOSTEN, merkmale, vokabel_laden
+from crki.replay.netz import ReplayGehirn
+from crki.sehen.kartennamen import zu_karte
+
+MODELL = Path(__file__).resolve().parents[2] / "daten" / "modell" / "gehirn.pt"
+SPIELEN_AB = 0.4
+VOLL = 8.5
+
+
+def _gegner(lage):
+    return [e for e in lage.einheiten if not e.eigen and e.name in alle() and not alle()[e.name].zauber and not alle()[e.name].gebaeude]
+
+
+def ziel(karte, lage):
+    feinde = _gegner(lage)
+    if karte == "the-log":
+        boden = [e for e in feinde if not e.luft and e.y >= 12]
+        if not boden:
+            return None
+        e = max(boden, key=lambda e: e.y)
+        return e.x, min(e.y + 1.5, 31.0)
+    if karte == "fireball":
+        beste, wert = None, 0
+        for e in feinde:
+            nah = [f for f in feinde if (f.x - e.x) ** 2 + (f.y - e.y) ** 2 <= 6.25]
+            w = sum(alle()[f.name].kosten for f in nah)
+            stuetze = any(4 <= alle()[f.name].kosten <= 5 and alle()[f.name].fern for f in nah)
+            if (len(nah) >= 2 and w >= 5 or stuetze) and w > wert:
+                beste, wert = (sum(f.x for f in nah) / len(nah), sum(f.y for f in nah) / len(nah)), w
+        return beste
+    return True
+
+
+class ReplayEntscheider:
+    def __init__(self):
+        daten = torch.load(MODELL, map_location="cpu")
+        self.netz = ReplayGehirn(daten["vokabel"])
+        self.netz.load_state_dict(daten["netz"])
+        self.netz.eval()
+        self.vokabel = vokabel_laden()
+        self.zu_schluessel = {}
+        self.kosten = {}
+        for k in self.vokabel:
+            rf, _ = zu_karte(k)
+            if rf:
+                self.zu_schluessel.setdefault(rf, k)
+                if rf in alle():
+                    self.kosten[k] = alle()[rf].kosten
+        self.neues_spiel()
+
+    def neues_spiel(self):
+        self.zuege = []
+        self.letzte_info = 0
+
+    def merken(self, name, x, y, zeit, eigen):
+        schluessel = self.zu_schluessel.get(name)
+        if schluessel:
+            self.zuege.append({"karte": schluessel, "seite": 0 if eigen else 1, "x": x, "y": y, "zeit": zeit})
+
+    def entscheide(self, lage, zeit, angriff=True):
+        spielbar = {self.zu_schluessel.get(n) for n in lage.hand}
+        hand = [1.0 if k in spielbar else 0.0 for k in HOG_26]
+        karten, ereignisse, allgemein = merkmale(self.zuege, zeit, self.vokabel, self.kosten, hand, lage.elixier, lage.gegner.elixier)
+        k, e, a = (torch.from_numpy(v).unsqueeze(0) for v in (karten, ereignisse, allgemein))
+        with torch.no_grad():
+            z = self.netz.zustand(k, e, a)
+            wahl = self.netz.wahl(z)[0]
+            for i, karte in enumerate(HOG_26):
+                if karte not in spielbar or KOSTEN[karte] > lage.elixier + 0.2 or (not angriff and karte == "hog-rider") or ziel(karte, lage) is None:
+                    wahl[i] = -1e9
+            p = torch.softmax(wahl, 0)
+            warten = float(p[len(HOG_26)])
+            beste = int(p[: len(HOG_26)].argmax())
+            if wahl[beste] < -1e8:
+                return None
+            info = ", ".join(f"{zu_karte(k)[0]} {float(p[i]):.0%}" for i, k in enumerate(HOG_26) if k in spielbar)
+            if 1 - warten < SPIELEN_AB and lage.elixier < VOLL:
+                if time.time() - self.letzte_info > 3:
+                    self.letzte_info = time.time()
+                    print(f"         wartet ({warten:.0%}), {info} | erkannt: {lage.hand}")
+                return None
+            ort = self.netz.ort(torch.cat([z, self.netz.wahl_einbettung(torch.tensor([beste]))], -1))[0]
+        karte = HOG_26[beste]
+        zauber = karte in ("the-log", "fireball")
+        if not zauber:
+            ort[: 17 * BREITE] = -1e9
+        feld = int(ort.argmax())
+        x, y = feld % BREITE + 0.5, feld // BREITE + 0.5
+        if zauber:
+            x, y = ziel(karte, lage)
+        elif karte == "hog-rider":
+            x, y = (3.5 if x < 9 else 14.5), 17.5
+        name, _ = zu_karte(karte)
+        return Zug(name, *platz(x, y, zauber), f"Replay, warten {warten:.0%} | {info}")
