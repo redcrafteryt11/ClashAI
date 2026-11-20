@@ -11,6 +11,11 @@ user32 = ctypes.windll.user32
 ctypes.windll.shcore.SetProcessDpiAwareness(2)
 
 
+def vollbild(bild, ziel=(608, 1080)):
+    interpolation = cv2.INTER_AREA if bild.shape[1] >= ziel[0] and bild.shape[0] >= ziel[1] else cv2.INTER_LINEAR
+    return cv2.resize(bild, ziel, interpolation=interpolation)
+
+
 def _fenster():
     hwnd = user32.FindWindowW(None, TITEL)
     if not hwnd:

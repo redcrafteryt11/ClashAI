@@ -1,13 +1,15 @@
 import json
 from pathlib import Path
 import numpy as np
+from crki.deck import KARTEN as DECK, datei
+from crki.karten import alle
+from crki.sehen.kartennamen import zu_karte
 
-HOG_26 = ("hog-rider", "musketeer", "cannon", "ice-golem", "ice-spirit", "skeletons", "the-log", "fireball")
-KOSTEN = {"hog-rider": 4, "musketeer": 4, "cannon": 3, "ice-golem": 2, "ice-spirit": 1, "skeletons": 1, "the-log": 2, "fireball": 4}
+KOSTEN = {k: alle()[zu_karte(k)[0]].kosten for k in DECK}
 VERLAUF = 16
 BREITE, HOEHE = 18, 32
 FELDER = BREITE * HOEHE
-VOKABEL = Path(__file__).resolve().parents[2] / "daten" / "modell" / "vokabel.json"
+VOKABEL = datei("vokabel")
 ALLGEMEINE = 14
 
 
@@ -34,7 +36,7 @@ def elixier_bis(zuege, seite, t, kosten):
 def in_hand(zuege, t):
     eigene = [z["karte"] for z in zuege if z["seite"] == 0 and z["zeit"] < t]
     gesperrt = set(eigene[-4:])
-    return [0.0 if k in gesperrt else 1.0 for k in HOG_26]
+    return [0.0 if k in gesperrt else 1.0 for k in DECK]
 
 
 def merkmale(zuege, t, vokabel, kosten_gegner, hand=None, elix_eigen=None, elix_gegner=None):

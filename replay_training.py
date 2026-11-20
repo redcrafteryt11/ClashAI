@@ -5,13 +5,17 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
 from crki.karten import alle
-from crki.replay.merkmale import BREITE, HOG_26, HOEHE, VOKABEL, basis, merkmale
+from crki.deck import NAME, datei
+from crki.replay.merkmale import BREITE, DECK, HOEHE, VOKABEL, basis, merkmale
 from crki.replay.netz import KARTEN, ReplayGehirn
 from crki.sehen.kartennamen import zu_karte
 
-QUELLE = Path("daten/replays/hog26.jsonl")
-ZIEL = Path("daten/modell/gehirn.pt")
-WARTEN = len(HOG_26)
+QUELLE = datei("replays")
+EIGENE = datei("eigene")
+ZIEL = datei("gehirn")
+WARTEN = len(DECK)
+GEWICHT_GLEICH = {8: 1.0, 7: 0.8, 6: 0.5}
+GEWICHT_EIGENE = 2.0
 
 
 def normalisieren(spiel):
@@ -30,11 +34,11 @@ def normalisieren(spiel):
 
 
 def entscheidungen(zuege):
-    eigene = [z for z in zuege if z["seite"] == 0 and z["karte"] in HOG_26]
+    eigene = [z for z in zuege if z["seite"] == 0 and z["karte"] in DECK]
     ergebnis = []
     for z in eigene:
         feld = min(int(z["y"]), HOEHE - 1) * BREITE + min(int(z["x"]), BREITE - 1)
-        ergebnis.append((z["zeit"] - 0.05, HOG_26.index(z["karte"]), feld))
+        ergebnis.append((z["zeit"] - 0.05, DECK.index(z["karte"]), feld))
     ende = zuege[-1]["zeit"] if zuege else 0
     t = 3.0
     while t < ende:
@@ -56,17 +60,22 @@ class Daten(Dataset):
         i, t, wahl, feld = self.index[n]
         s = self.spiele[i]
         karten, ereignisse, allgemein = merkmale(s["zuege"], t, self.vokabel, self.kosten)
-        return karten, ereignisse, allgemein, wahl, feld, (1.0 if s["sieg"] else 0.4)
+        return karten, ereignisse, allgemein, wahl, feld, (1.0 if s["sieg"] else 0.4) * s["gewicht"]
 
 
 def main():
     spiele = []
-    with open(QUELLE) as d:
-        for zeile in d:
-            s = json.loads(zeile)
-            zuege = normalisieren(s)
-            if len(zuege) > 10:
-                spiele.append({"zuege": zuege, "sieg": s["sieg"]})
+    for quelle, eigen in ((QUELLE, False), (EIGENE, True)):
+        if not quelle.exists():
+            continue
+        with open(quelle) as d:
+            for zeile in d:
+                s = json.loads(zeile)
+                zuege = normalisieren(s)
+                if len(zuege) > 10:
+                    gewicht = GEWICHT_EIGENE if eigen else GEWICHT_GLEICH.get(s.get("gleich", 8), 0.5)
+                    spiele.append({"zuege": zuege, "sieg": s["sieg"], "gewicht": gewicht})
+    print(f"Deck {NAME}: {sum(s['gewicht'] == GEWICHT_EIGENE for s in spiele)} eigene Spiele")
     namen = sorted({z["karte"] for s in spiele for z in s["zuege"]})
     vokabel = {n: i + 2 for i, n in enumerate(namen)}
     VOKABEL.parent.mkdir(parents=True, exist_ok=True)
@@ -92,7 +101,7 @@ def main():
             k, e, a, w, f, g = k.to(gpu), e.to(gpu), a.to(gpu), w.to(gpu), f.to(gpu), g.to(gpu).float()
             wahl, ort = netz(k, e, a, w)
             verlust = (torch.nn.functional.cross_entropy(wahl, w, reduction="none") * g).mean()
-            gelegt = w != len(HOG_26)
+            gelegt = w != len(DECK)
             if gelegt.any():
                 verlust = verlust + (torch.nn.functional.cross_entropy(ort[gelegt], f[gelegt], reduction="none") * g[gelegt]).mean()
             opt.zero_grad()
@@ -106,8 +115,8 @@ def main():
             for k, e, a, w, f, g in pruef_lader:
                 k, e, a, w, f = k.to(gpu), e.to(gpu), a.to(gpu), w.to(gpu), f.to(gpu)
                 wahl, ort = netz(k, e, a, w)
-                gelegt = w != len(HOG_26)
-                karten_wahl = wahl[:, :len(HOG_26)].masked_fill(a[:, 6:14] == 0, -1e9)
+                gelegt = w != len(DECK)
+                karten_wahl = wahl[:, :len(DECK)].masked_fill(a[:, 6:14] == 0, -1e9)
                 richtig_karte += (karten_wahl.argmax(1)[gelegt] == w[gelegt]).sum().item()
                 anzahl_karte += gelegt.sum().item()
                 fx, fy = f % BREITE, f // BREITE

@@ -1,8 +1,8 @@
 import torch
 from torch import nn
-from crki.replay.merkmale import ALLGEMEINE, FELDER, HOG_26
+from crki.replay.merkmale import ALLGEMEINE, DECK, FELDER
 
-KARTEN = len(HOG_26) + 1
+KARTEN = len(DECK) + 1
 
 
 class ReplayGehirn(nn.Module):

@@ -30,7 +30,8 @@ def nach_spielen(namen):
 
 def aufteilen():
     namen = (ORDNER / "geprueft.txt").read_text().split()
-    namen = sorted(set(n for n in namen if (ORDNER / "images" / f"{n}.jpg").exists()))
+    test_namen = {p.stem for p in Path("daten/arenatest/images").glob("*.jpg")}
+    namen = sorted(set(n for n in namen if (ORDNER / "images" / f"{n}.jpg").exists() and n not in test_namen))
     namen = nach_spielen(namen)
     test = max(1, len(namen) // 10)
     extra = []

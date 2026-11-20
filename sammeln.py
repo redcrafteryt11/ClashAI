@@ -2,7 +2,7 @@ import ctypes
 import time
 import cv2
 from crki.datensatz import Sammler
-from crki.emulator.fenster import FensterBild
+from crki.emulator.fenster import FensterBild, vollbild
 from crki.emulator.gpg import Emulator
 from crki.sehen.einheiten import EinheitenErkennung
 
@@ -14,7 +14,6 @@ FENSTER = "Sammeln"
 def main():
     emu = Emulator()
     emu.connect()
-    links, rechts = emu.spielbereich(emu.screenshot())
     quelle, augen, sammler = FensterBild(), EinheitenErkennung(), Sammler(1.0)
     taste(F8), taste(F10)
     print("F8 = Sammeln an/aus, F10 = beenden. Funktioniert auch bei Replays und TV Royale.")
@@ -27,7 +26,7 @@ def main():
         roh = quelle.screenshot()
         if roh is None:
             continue
-        bild = cv2.resize(roh[:, links:rechts], (608, 1080))
+        bild = vollbild(roh)
         erkannt = augen.erkennen(bild)
         if an:
             sammler.speichern(bild, erkannt)

@@ -12,7 +12,10 @@ ORDNER = Path("daten/arenatest" if "--arena" in sys.argv else "daten/datensatz")
 GEPRUEFT = ORDNER / "geprueft.txt"
 FENSTER = "Korrigieren"
 SPIEL_LUECKE = 60000
-UEBERNEHMEN = 3000
+UEBERNEHMEN = 4500
+ABSTAND = 2000
+SUCHEN = 70
+MIN_TREFFER = 0.45
 MIN_VORSCHLAG = 0.25
 GRIFF = 7
 LEISTE = 220
@@ -46,12 +49,11 @@ DEUTSCH = {
 }
 
 
-HOG_26 = ("hog_rider", "musketeer", "cannon", "ice_golem", "ice_spirit", "skeleton", "the_log", "fireball")
+from crki.deck import DECK
 
 
 def schnellklassen():
-    deck = [NAMEN.index(n) for n in HOG_26]
-    return deck + [NAMEN.index("knight"), NAMEN.index("minion")]
+    return [NAMEN.index(n) for n in DECK["klassen"] if n in NAMEN][:10]
 
 
 def suchen(text):
@@ -97,10 +99,35 @@ class Vorschlag:
         return aus
 
 
-def vorbereiten(name, vorschlag, bild, vorher):
+def verfolgen(box, alt_bild, bild):
+    h, b = bild.shape[:2]
+    _, x, y, w, hh = box[:5]
+    x0, y0, x1, y1 = int((x - w / 2) * b), int((y - hh / 2) * h), int((x + w / 2) * b), int((y + hh / 2) * h)
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, b), min(y1, h)
+    if x1 - x0 < 6 or y1 - y0 < 6:
+        return None
+    vorlage = alt_bild[y0:y1, x0:x1]
+    sx0, sy0 = max(x0 - SUCHEN, 0), max(y0 - SUCHEN, 0)
+    bereich = bild[sy0:min(y1 + SUCHEN, h), sx0:min(x1 + SUCHEN, b)]
+    if bereich.shape[0] < vorlage.shape[0] or bereich.shape[1] < vorlage.shape[1]:
+        return None
+    _, wert, _, (dx, dy) = cv2.minMaxLoc(cv2.matchTemplate(bereich, vorlage, cv2.TM_CCOEFF_NORMED))
+    if wert < MIN_TREFFER:
+        return None
+    nx0, ny0 = sx0 + dx, sy0 + dy
+    return [box[0], (nx0 + (x1 - x0) / 2) / b, (ny0 + (y1 - y0) / 2) / h, w, hh, -1.0]
+
+
+def vorbereiten(name, vorschlag, bild, vorher, alt_bild):
+    gespeichert = [[*box, 0.5] for box in laden(name)]
     neu = vorschlag.boxen(bild)
     if neu is None:
-        return [[*box, 0.5] for box in laden(name)]
+        neu = gespeichert
+    else:
+        neu += [g for g in gespeichert if not any(iou(g, m) > 0.3 for m in neu)]
+    if not vorher:
+        return neu
+    vorher = [v for p in vorher if (v := verfolgen(p, alt_bild, bild))]
     if not vorher:
         return neu
     for m in neu:
@@ -132,8 +159,19 @@ def main():
     if "--eigene" in sys.argv:
         offen = [n for n in (ORDNER / "eigene_offen.txt").read_text().split() if n not in fertig]
     else:
-        offen = sorted(p.stem for p in (ORDNER / "images").glob("*.jpg") if p.stem not in fertig and not p.stem.startswith(("syn_", "kcr_")))
+        offen = sorted(p.stem for p in (ORDNER / "images").glob("*.jpg") if p.stem not in fertig and not p.stem.startswith(("syn_", "kcr_", "auto_")))
+    if "--arena" not in sys.argv:
+        test = Path("daten/arenatest/images")
+        offen = [n for n in offen if not (test / f"{n}.jpg").exists()]
     offen = sorted(offen, key=lambda n: int(n) if n.isdigit() else 0)
+    if "--alle" not in sys.argv:
+        duenn, zuletzt = [], None
+        for n in offen:
+            if not n.isdigit() or zuletzt is None or int(n) - zuletzt >= ABSTAND:
+                duenn.append(n)
+                zuletzt = int(n) if n.isdigit() else zuletzt
+        print(f"Ausgedünnt: jedes Bild mindestens {ABSTAND / 1000:.0f} s auseinander, {len(offen)} -> {len(duenn)}")
+        offen = duenn
     print(f"{len(offen)} Bilder offen, {len(fertig)} schon geprüft")
     print("Box ziehen = neu (in einer Box: Strg halten), Box ziehen = verschieben, Ecke ziehen = Größe")
     print("1-0 = Deck-Klasse, T = Suche im Fenster (leer: Gegner dieses Spiels), Rechtsklick = löschen")
@@ -141,7 +179,7 @@ def main():
     vorschlag = Vorschlag()
     cv2.namedWindow(FENSTER)
     z = {"maus": (0, 0), "modus": None, "neu": None, "suche": None}
-    letzte, vorher, vorher_name, spiel = None, None, None, Counter()
+    letzte, vorher, vorher_name, vorher_bild, spiel = None, None, None, None, Counter()
     start, geschafft = time.time(), 0
 
     for nr, name in enumerate(offen):
@@ -153,7 +191,7 @@ def main():
         nah = vorher_name and name.isdigit() and vorher_name.isdigit()
         if not (nah and int(name) - int(vorher_name) < SPIEL_LUECKE):
             spiel = Counter()
-        boxen = vorbereiten(name, vorschlag, bild, vorher if nah and int(name) - int(vorher_name) < UEBERNEHMEN else None)
+        boxen = vorbereiten(name, vorschlag, bild, vorher if nah and int(name) - int(vorher_name) < UEBERNEHMEN else None, vorher_bild)
         verlauf = []
         z.update(modus=None, neu=None, suche=None)
 
@@ -273,7 +311,7 @@ def main():
                 speichern(name, [box[:5] for box in boxen])
                 fertig.add(name)
                 spiel.update(box[0] for box in boxen)
-                vorher, vorher_name = [list(box) for box in boxen], name
+                vorher, vorher_name, vorher_bild = [list(box) for box in boxen], name, bild
                 geschafft += 1
                 break
             elif taste == ord("x"):
@@ -281,7 +319,10 @@ def main():
                 (ORDNER / "labels" / f"{name}.txt").unlink(missing_ok=True)
                 break
             elif taste == ord("q"):
-                return
+                break
+        if taste == ord("q"):
+            break
+    print(f"Diese Runde: {geschafft} Bilder in {(time.time() - start) / 60:.0f} min, noch {len(offen) - geschafft} offen, insgesamt {len(fertig)} geprüft")
 
 
 if __name__ == "__main__":

@@ -2,12 +2,14 @@ import json
 import urllib.request
 from pathlib import Path
 import pyarrow.parquet as pq
+from crki.deck import DECK, KARTEN, NAME, datei
 
 QUELLE = "https://huggingface.co/datasets/VanguardX101/IL_Replay/resolve/main/{}/part-{:06d}.parquet"
 ROH = Path("daten/replays/roh")
-ZIEL = Path("daten/replays/hog26.jsonl")
+ZIEL = datei("replays")
 TEILE = 52
-HOG_26 = {"hog-rider", "cannon", "musketeer", "ice-golem", "ice-spirit", "skeletons", "the-log", "fireball"}
+GESUCHT = set(KARTEN)
+PFLICHT = set(DECK["pflicht"])
 
 
 def basis(k):
@@ -33,10 +35,12 @@ def main():
                 kampf = json.loads(r["payload_json"])["battle"]
                 for seite in ("team", "opponent"):
                     deck = kampf[seite]["players"][0]["deck"]
-                    if {basis(c["card_key"]) for c in deck} == HOG_26:
+                    karten = {basis(c["card_key"]) for c in deck}
+                    gleich = len(karten & GESUCHT)
+                    if gleich >= DECK["min_gleich"] and PFLICHT <= karten:
                         sieg = (r["result"] == "victory") == (seite == "team")
                         gegner = "opponent" if seite == "team" else "team"
-                        hog[r["replay_tag"]] = {"seite": seite, "sieg": sieg, "deck": [c["card_key"] for c in deck], "gegner_deck": [c["card_key"] for c in kampf[gegner]["players"][0]["deck"]]}
+                        hog[r["replay_tag"]] = {"seite": seite, "sieg": sieg, "deck": [c["card_key"] for c in deck], "gegner_deck": [c["card_key"] for c in kampf[gegner]["players"][0]["deck"]], "gleich": gleich}
             if not hog:
                 continue
             aktionen = pq.read_table(laden("actions", i), columns=["replay_tag", "kind", "side", "card_key", "time_seconds", "grid_x", "grid_y"]).to_pylist()
@@ -47,7 +51,7 @@ def main():
             for tag, info in hog.items():
                 aus.write(json.dumps({"tag": tag, **info, "zuege": sorted(zuege.get(tag, []), key=lambda z: z["time_seconds"])}) + "\n")
                 spiele += 1
-            print(f"Teil {i + 1}/{TEILE}: bisher {spiele} Hog-2.6-Spiele")
+            print(f"Teil {i + 1}/{TEILE}: bisher {spiele} Spiele für {NAME}")
     print(f"Fertig: {spiele} Spiele in {ZIEL}")
 
 

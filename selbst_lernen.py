@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 from crki.arena import feld_zu_pixel, slot_pixel
 from crki.datensatz import Y0, Y1
-from crki.emulator.fenster import FensterBild
+from crki.emulator.fenster import GERAET, FensterBild, vollbild
 from crki.emulator.gpg import Emulator
 from crki.emulator.maus import Maus
 from crki.sehen.hand import HandErkennung, elixier
@@ -43,8 +43,7 @@ class Aufnahme:
         self.emu.connect()
         self.quelle = FensterBild()
         self.maus = Maus()
-        self.links, rechts = self.emu.spielbereich(self.emu.screenshot())
-        self.f = (rechts - self.links) / 608
+        self.links, self.f = 0, GERAET[0] / 608
         self.hand = HandErkennung()
         self.anzahl = Counter()
         self.namen = LISTE.read_text().split() if LISTE.exists() else []
@@ -75,8 +74,7 @@ class Aufnahme:
         roh = None
         while roh is None:
             roh = self.quelle.screenshot()
-        bild = cv2.resize(roh[:, self.links:self.links + round(608 * self.f)], (608, 1080))
-        return bild
+        return vollbild(roh)
 
     def legen(self, slot, x, y):
         sx, sy = slot_pixel(slot)

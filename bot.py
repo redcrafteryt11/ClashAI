@@ -5,7 +5,8 @@ import time
 import cv2
 from crki.arena import feld_zu_pixel, slot_pixel
 from crki.datensatz import Sammler
-from crki.emulator.fenster import FensterBild
+from crki.deck import NAME as DECK_NAME
+from crki.emulator.fenster import GERAET, FensterBild, vollbild
 from crki.emulator.gpg import Emulator
 from crki.emulator.maus import Maus
 from crki.gehirn.allgemein import entscheide, verteidigen
@@ -56,11 +57,10 @@ def main():
     emu.connect()
     quelle = FensterBild()
     maus = Maus()
-    links, rechts = emu.spielbereich(emu.screenshot())
-    f = (rechts - links) / 608
+    links, f = 0, GERAET[0] / 608
     handerkennung, augen = HandErkennung(), EinheitenErkennung()
     replay = ReplayEntscheider() if MODELL.exists() else None
-    print('Gehirn:', 'Replay-Gehirn (Hog 2.6)' if replay else 'Regeln')
+    print('Gehirn:', f'Replay-Gehirn ({DECK_NAME})' if replay else 'Regeln')
     gegner = Gegner()
     os.makedirs(ZUEGE, exist_ok=True)
     gedrueckt(F9), gedrueckt(F10)
@@ -153,7 +153,7 @@ def main():
         roh = quelle.screenshot()
         if roh is None:
             continue
-        bild = cv2.resize(roh[:, links:rechts], (608, 1080))
+        bild = vollbild(roh)
         z["bild"] = bild
         anzeige = zeichnen(bild, z["erkannt"], z["zug"], z["aktiv"], z["gegner"], z["elix"])
         cv2.putText(anzeige, "Hand: " + ", ".join(z.get("hand", [])), (10, 175), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 0), 1)

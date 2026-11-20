@@ -3,7 +3,7 @@ import os
 import time
 import cv2
 from crki.emulator.gpg import Emulator
-from crki.emulator.fenster import FensterBild
+from crki.emulator.fenster import FensterBild, vollbild
 from crki.sehen.hand import HandErkennung, elixier
 
 FENSTER = "ClashRoyaleKI Live"
@@ -19,7 +19,6 @@ def main():
     emu = Emulator()
     emu.connect()
     quelle = FensterBild()
-    links, rechts = emu.spielbereich(emu.screenshot())
     os.makedirs("daten/screenshots", exist_ok=True)
     gedrueckt(F8), gedrueckt(F10)
     print("F8 = Bild speichern, F10 = beenden (geht auch, wenn du gerade im Emulator spielst)")
@@ -30,7 +29,7 @@ def main():
         roh = quelle.screenshot()
         if roh is None:
             continue
-        bild = cv2.resize(roh[:, links:rechts], (608, 1080))
+        bild = vollbild(roh)
         bilder += 1
         if time.time() - start >= 1:
             fps, bilder, start = bilder / (time.time() - start), 0, time.time()

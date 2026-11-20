@@ -1,4 +1,5 @@
 from crki.gehirn.regeln import Zug, platz
+from crki.deck import NAME
 from crki.karten import alle
 
 MITTE_X = 9.0
@@ -8,6 +9,7 @@ KITE = {"Valkyrie", "Knight", "MiniPekka", "DarkPrince", "Prince", "Fisherman"}
 GEBAEUDE_ZIEL = {"HogRider", "RamRider", "BattleRam", "Giant", "RoyalHogs", "RoyalGiant", "ElectroGiant", "Golem"}
 BODEN_SCHWARM = {"Goblins", "GoblinGang", "SkeletonArmy", "SpearGoblins", "Wallbreakers"}
 LUFT_KLEIN = {"Bats"}
+LUFT_SCHWARM = {"Bats", "Minions", "MinionHorde", "SkeletonDragons"}
 
 
 def _mitte(x):
@@ -43,17 +45,34 @@ def _log(s):
     return x, min(y + 1.5, 31.0)
 
 
+def _zauber(s):
+    x, y = s.bald(0.8)
+    if y < 13.0:
+        return None
+    return x, y
+
+
 def _tempo(s):
     k = alle().get(s.einheit.name)
     return (k.tempo if k and k.tempo else 60) / 60
 
 
-PLAENE = (
-    (KITE, (("IceGolemite", _kite), ("Skeletons", _drauf))),
-    (GEBAEUDE_ZIEL, (("Cannon", _kanone), ("Skeletons", _drauf), ("IceSpirits", _drauf))),
-    (BODEN_SCHWARM, (("Log", _log),)),
-    (LUFT_KLEIN, (("IceSpirits", _drauf),)),
-)
+ALLE_PLAENE = {
+    "hog26": (
+        (KITE, (("IceGolemite", _kite), ("Skeletons", _drauf))),
+        (GEBAEUDE_ZIEL, (("Cannon", _kanone), ("Skeletons", _drauf), ("IceSpirits", _drauf))),
+        (BODEN_SCHWARM, (("Log", _log),)),
+        (LUFT_KLEIN, (("IceSpirits", _drauf),)),
+    ),
+    "giant_gy": (
+        ({"Valkyrie"}, (("Tesla", _kanone),)),
+        (KITE - {"Valkyrie"}, (("SkeletonWarriors", _drauf), ("Tesla", _kanone))),
+        (GEBAEUDE_ZIEL, (("Tesla", _kanone), ("SkeletonWarriors", _drauf))),
+        (BODEN_SCHWARM, (("Snowball", _zauber), ("Arrows", _zauber))),
+        (LUFT_SCHWARM, (("Arrows", _zauber),)),
+    ),
+}
+PLAENE = ALLE_PLAENE[NAME]
 
 
 def _allein(s, spuren):
