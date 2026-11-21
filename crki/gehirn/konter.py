@@ -1,4 +1,5 @@
 from crki.gehirn.regeln import Zug, platz
+import time
 from crki.deck import NAME
 from crki.karten import alle
 
@@ -10,6 +11,11 @@ GEBAEUDE_ZIEL = {"HogRider", "RamRider", "BattleRam", "Giant", "RoyalHogs", "Roy
 BODEN_SCHWARM = {"Goblins", "GoblinGang", "SkeletonArmy", "SpearGoblins", "Wallbreakers"}
 LUFT_KLEIN = {"Bats"}
 LUFT_SCHWARM = {"Bats", "Minions", "MinionHorde", "SkeletonDragons"}
+LUFT_TANK = {"Balloon", "LavaHound"}
+LUFT_FLAECHE = {"BabyDragon", "ElectroDragon", "InfernoDragon", "MegaMinion", "Phoenix"}
+FLAECHE = {n for n, k in alle().items() if k.flaeche and k.reichweite < 2 and not k.zauber and not k.gebaeude}
+FERNKAEMPFER = {"Wizard", "Musketeer", "Hunter", "AxeMan", "EliteArcher", "BlowdartGoblin", "Firecracker", "IceWizard", "ElectroWizard", "Witch", "Princess", "Archer", "Bowler"}
+PFEIL_ZIELE = {"Princess", "BlowdartGoblin", "Firecracker", "Archer", "SpearGoblins", "Minions"}
 
 
 def _mitte(x):
@@ -46,10 +52,23 @@ def _log(s):
 
 
 def _zauber(s):
-    x, y = s.bald(0.8)
+    x, y = s.bald(1.2)
     if y < 13.0:
         return None
     return x, y
+
+
+def _hinter_turm(s):
+    x, y = s.bald(REAKTION)
+    if y < 12.0:
+        return None
+    return (3.5 if x < MITTE_X else 14.5) + (1.5 if x < MITTE_X else -1.5), 26.5
+
+
+def _drauf_sicher(s):
+    if s.einheit.name in FLAECHE:
+        return None
+    return _drauf(s)
 
 
 def _tempo(s):
@@ -65,11 +84,14 @@ ALLE_PLAENE = {
         (LUFT_KLEIN, (("IceSpirits", _drauf),)),
     ),
     "giant_gy": (
-        ({"Valkyrie"}, (("Tesla", _kanone),)),
-        (KITE - {"Valkyrie"}, (("SkeletonWarriors", _drauf), ("Tesla", _kanone))),
-        (GEBAEUDE_ZIEL, (("Tesla", _kanone), ("SkeletonWarriors", _drauf))),
+        ({"Valkyrie", "DarkPrince", "SkeletonKing", "MegaKnight", "Bowler"}, (("Tesla", _kanone), ("Witch", _hinter_turm))),
+        (KITE - {"Valkyrie", "DarkPrince"}, (("SkeletonWarriors", _drauf_sicher), ("Tesla", _kanone))),
+        (FERNKAEMPFER - {"Bowler"}, (("SkeletonWarriors", _drauf), ("Witch", _hinter_turm))),
+        (GEBAEUDE_ZIEL - LUFT_TANK, (("Tesla", _kanone), ("SkeletonWarriors", _drauf))),
+        (LUFT_TANK, (("Tesla", _kanone), ("Witch", _hinter_turm))),
+        (LUFT_FLAECHE, (("Witch", _hinter_turm), ("Tesla", _kanone))),
         (BODEN_SCHWARM, (("Snowball", _zauber), ("Arrows", _zauber))),
-        (LUFT_SCHWARM, (("Arrows", _zauber),)),
+        (LUFT_SCHWARM, (("Arrows", _zauber), ("Witch", _hinter_turm))),
     ),
 }
 PLAENE = ALLE_PLAENE[NAME]
@@ -83,7 +105,79 @@ def _bereit(lage, name):
     return name in lage.hand and name in alle() and alle()[name].kosten <= lage.elixier
 
 
-def konter_zug(lage, spuren, beantwortet):
+UEBERFALL_PAUSE = 6.0
+UEBERFALL = {
+    "GoblinBarrel": ("Arrows", "Snowball", "Log", "Fireball"),
+    "GoblinDrill": ("Snowball", "Arrows", "Log", "SkeletonWarriors", "Skeletons"),
+    "Miner": ("SkeletonWarriors", "Skeletons", "IceSpirits", "Arrows"),
+}
+_zuletzt = {}
+
+
+BELAGERUNG = {"Mortar", "Xbow"}
+GEGEN_BELAGERUNG = ("Giant", "SkeletonWarriors", "Witch", "Knight", "MiniPekka", "HogRider", "Musketeer")
+
+
+def belagerung(lage, roh):
+    jetzt = time.time()
+    for e in roh:
+        if e.eigen or e.name not in BELAGERUNG or not 6.0 <= e.y <= 15.5 or jetzt - _zuletzt.get(e.name, 0) < 10.0:
+            continue
+        x = 3.5 if e.x < MITTE_X else 14.5
+        for karte in GEGEN_BELAGERUNG:
+            if _bereit(lage, karte):
+                _zuletzt[e.name] = jetzt
+                return Zug(karte, *platz(x, 17.5), f"Belagerung: {karte} gegen {e.name}")
+    return None
+
+
+def pfeile(lage, roh):
+    jetzt = time.time()
+    for e in roh:
+        if e.eigen or e.name not in PFEIL_ZIELE or not 3.0 <= e.y <= 17.0 or jetzt - _zuletzt.get("pfeil_" + e.name, 0) < 10.0:
+            continue
+        if _bereit(lage, "Arrows"):
+            _zuletzt["pfeil_" + e.name] = jetzt
+            return Zug("Arrows", *platz(e.x, e.y, True), f"Pfeile auf {e.name}")
+    return None
+
+
+def ueberfall(lage, roh):
+    jetzt = time.time()
+    for e in roh:
+        if e.eigen or e.name not in UEBERFALL or jetzt - _zuletzt.get(e.name, 0) < UEBERFALL_PAUSE:
+            continue
+        if e.name == "GoblinBarrel":
+            ziel = (3.5 if e.x < MITTE_X else 14.5, 22.0)
+        elif e.y >= 16.5:
+            ziel = (e.x, e.y)
+        else:
+            continue
+        for karte in UEBERFALL[e.name]:
+            if _bereit(lage, karte):
+                _zuletzt[e.name] = jetzt
+                return Zug(karte, *platz(*ziel, alle()[karte].zauber), f"Überfall: {karte} gegen {e.name}")
+    return None
+
+
+def konter_zug(lage, spuren, beantwortet, roh=()):
+    if zug := ueberfall(lage, roh) or belagerung(lage, roh) or (NAME == "giant_gy" and pfeile(lage, roh)):
+        return zug
+    zug = _verteidigen(lage, spuren, beantwortet)
+    return zug or friedhof(lage)
+
+
+def friedhof(lage):
+    if NAME != "giant_gy" or not _bereit(lage, "Graveyard") or time.time() - _zuletzt.get("Graveyard", 0) < 8.0:
+        return None
+    riese = next((e for e in lage.einheiten if e.eigen and e.name == "Giant" and e.y <= 15.0), None)
+    if not riese:
+        return None
+    _zuletzt["Graveyard"] = time.time()
+    return Zug("Graveyard", *platz(3.5 if riese.x < MITTE_X else 14.5, 8.0, True), "Friedhof hinter den Giant")
+
+
+def _verteidigen(lage, spuren, beantwortet):
     for s in sorted(spuren, key=lambda s: -s.einheit.y):
         name = s.einheit.name
         if s.id in beantwortet or not _allein(s, spuren):

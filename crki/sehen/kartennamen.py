@@ -18,3 +18,10 @@ def zu_karte(schluessel):
     basis = schluessel.removesuffix("-ev1").removesuffix("-hero")
     kebab = {re.sub(r"(?<!^)(?=[A-Z])", "-", n).lower(): n for n in alle()}
     return EXTRA.get(basis) or kebab.get(basis), form
+
+
+ANZEIGE = {v: k.replace("-", " ").title().replace(" ", "") for k, v in EXTRA.items()}
+
+
+def lesbar(text):
+    return re.sub(r"[A-Za-z]+", lambda m: ANZEIGE.get(m.group(0), m.group(0)), text)

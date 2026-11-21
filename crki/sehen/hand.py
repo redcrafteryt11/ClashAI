@@ -86,8 +86,9 @@ def _aehnlichkeit(bereich, vorlage):
 
 
 class HandErkennung:
-    def __init__(self):
+    def __init__(self, erlaubt=None):
         self.alle = vorlagen()
+        self.erlaubt = {k: v for k, v in self.alle.items() if k[0] in erlaubt} if erlaubt else None
         self.deck = {}
         self.gesehen = Counter()
 
@@ -104,7 +105,7 @@ class HandErkennung:
         bereich = _suchbereich(bild, slot)
         if _leer(bild, slot):
             return None, "", 0.0
-        kandidaten = self.deck if len({k[0] for k in self.deck}) >= 8 else self._vorauswahl(bereich)
+        kandidaten = self.erlaubt or (self.deck if len({k[0] for k in self.deck}) >= 8 else self._vorauswahl(bereich))
         werte = {k: _aehnlichkeit(bereich, v) for k, v in kandidaten.items()}
         bester = max(werte, key=werte.get)
         if werte[bester] < SCHWELLE:

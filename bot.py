@@ -3,9 +3,11 @@ import os
 import threading
 import time
 import cv2
+import numpy as np
 from crki.arena import feld_zu_pixel, slot_pixel
 from crki.datensatz import Sammler
-from crki.deck import NAME as DECK_NAME
+from crki.deck import KARTEN as DECK_KARTEN, NAME as DECK_NAME
+from crki.sehen.kartennamen import lesbar, zu_karte
 from crki.emulator.fenster import GERAET, FensterBild, vollbild
 from crki.emulator.gpg import Emulator
 from crki.emulator.maus import Maus
@@ -27,11 +29,23 @@ F9, F10 = 0x78, 0x79
 def falsch(e):
     if e.eigen or e.name not in alle():
         return False
-    return alle()[e.name].gebaeude and e.y >= 16.5
+    return alle()[e.name].gebaeude and e.y >= 16.5 and e.name != "GoblinDrill"
 taste = ctypes.windll.user32.GetAsyncKeyState
 PAUSE = 0.3
 FENSTER = "ClashRoyaleKI Bot"
 ZUEGE = "daten/debug/zuege"
+
+
+def bereich(roh, alt):
+    spalten = np.where(roh.max(axis=(0, 2)) > 20)[0]
+    if len(spalten) and 550 <= spalten[-1] + 1 - spalten[0] <= 700:
+        return int(spalten[0]), int(spalten[-1]) + 1
+    return alt
+
+
+def unsichtbar_fuer_aufnahme(titel):
+    hwnd = ctypes.windll.user32.FindWindowW(None, titel)
+    return bool(hwnd) and bool(ctypes.windll.user32.SetWindowDisplayAffinity(hwnd, 0x11))
 
 
 def gedrueckt(code):
@@ -57,15 +71,16 @@ def main():
     emu.connect()
     quelle = FensterBild()
     maus = Maus()
-    links, f = 0, GERAET[0] / 608
-    handerkennung, augen = HandErkennung(), EinheitenErkennung()
+    links, rechts = 656, 1264
+    f = (rechts - links) / 608
+    handerkennung, augen = HandErkennung({zu_karte(k)[0] for k in DECK_KARTEN}), EinheitenErkennung()
     replay = ReplayEntscheider() if MODELL.exists() else None
     print('Gehirn:', f'Replay-Gehirn ({DECK_NAME})' if replay else 'Regeln')
     gegner = Gegner()
     os.makedirs(ZUEGE, exist_ok=True)
     gedrueckt(F9), gedrueckt(F10)
     print("F9 = Bot an/aus, F10 = beenden")
-    cv2.namedWindow(FENSTER, cv2.WINDOW_NORMAL)
+    cv2.namedWindow(FENSTER, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
     z = {"aktiv": False, "zug": None, "erkannt": [], "elix": 0.0, "gegner": gegner, "ms": 0, "bild": None, "ende": False}
 
     def denken():
@@ -104,22 +119,23 @@ def main():
             z["bilder"] = sammler.anzahl
             erkannt = [t for t in spur.zuordnen(roh_erkannt) if not falsch(t[0])]
             einheiten = [e for e, _, _ in erkannt]
+            roh_einheiten = einheiten
             stabil = gspur.update(einheiten)
             einheiten = [e for e in einheiten if e.eigen or e.zauber] + [s.einheit for s in stabil]
             for name, gx, gy in beob.update(erkannt):
-                print(f"         Gegner spielt {name}, hat jetzt ~{z['gegner'].elixier:.1f} Elixier")
+                print(lesbar(f"         Gegner spielt {name}, hat jetzt ~{z['gegner'].elixier:.1f} Elixier"))
                 if replay:
                     replay.merken(name, gx, gy, spielzeit, False)
             elix = elixier(bild)
-            z["erkannt"], z["elix"], z["ms"] = erkannt, elix, int((time.time() - t) * 1000)
+            z["erkannt"], z["elix"], z["ms"], z["erkannt_bild"] = erkannt, elix, int((time.time() - t) * 1000), bild
             if z.get("pruefen") and time.time() - z["pruefen"][2] > 0.6:
                 karte_alt, elix_alt, _ = z.pop("pruefen")
                 if karte_alt in [k[0] for k in karten]:
-                    print(f"         {karte_alt} wurde nicht gelegt, versuche nochmal")
+                    print(lesbar(f"         {karte_alt} wurde nicht gelegt, versuche nochmal"))
                     letzter_zug = 0.0
             if z["aktiv"] and time.time() - letzter_zug > PAUSE:
                 lage = Lage(elix, [k[0] for k in karten if k[2]], z["gegner"], einheiten)
-                zug = konter_zug(lage, stabil, beantwortet)
+                zug = konter_zug(lage, stabil, beantwortet, roh_einheiten)
                 if zug:
                     pass
                 elif replay:
@@ -143,7 +159,7 @@ def main():
                         replay.merken(zug.karte, zug.x, zug.y, spielzeit, True)
                     z["pruefen"] = (zug.karte, elix, letzter_zug)
                     cv2.imwrite(f"{ZUEGE}/{int(letzter_zug * 1000)}_{zug.karte}.jpg", zeichnen(bild, erkannt, zug, True, z["gegner"], elix))
-                    print(f"{elix:>4} Elixier | {zug.karte} -> ({zug.x:.1f}, {zug.y:.1f}) | {zug.grund} | {dauer:.0f} ms")
+                    print(lesbar(f"{elix:>4} Elixier | {zug.karte} -> ({zug.x:.1f}, {zug.y:.1f}) | {zug.grund} | {dauer:.0f} ms"))
 
     threading.Thread(target=denken, daemon=True).start()
     while not gedrueckt(F10):
@@ -153,13 +169,20 @@ def main():
         roh = quelle.screenshot()
         if roh is None:
             continue
-        bild = vollbild(roh)
+        links, rechts = bereich(roh, (links, rechts))
+        f = (rechts - links) / 608
+        bild = vollbild(roh[:, links:rechts])
         z["bild"] = bild
-        anzeige = zeichnen(bild, z["erkannt"], z["zug"], z["aktiv"], z["gegner"], z["elix"])
+        anzeige = zeichnen(z.get("erkannt_bild", bild) if z.get("kampf") else bild, z["erkannt"], z["zug"], z["aktiv"], z["gegner"], z["elix"])
         cv2.putText(anzeige, "Hand: " + ", ".join(z.get("hand", [])), (10, 175), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 0), 1)
         cv2.putText(anzeige, f"{'Kampf' if z.get('kampf') else 'kein Kampf'}  Denken: {z['ms']} ms  Bilder: {z.get('bilder', 0)}", (10, 150), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
         cv2.imshow(FENSTER, anzeige)
         cv2.waitKey(1)
+        if not z.get("versteckt"):
+            z["versteckt"] = unsichtbar_fuer_aufnahme(FENSTER)
+            if z["versteckt"]:
+                cv2.resizeWindow(FENSTER, 405, 720)
+                print("Bot-Fenster ist für die Aufnahme unsichtbar")
     z["ende"] = True
     cv2.destroyAllWindows()
 

@@ -62,6 +62,10 @@ def _verteidiger_punkte(k, bedrohung):
         punkte += k.dps / 50 + k.hp / 500
     if k.nur_gebaeude:
         return -1
+    if b.flaeche and b.reichweite < 2 and k.schwarm:
+        punkte -= 5
+    if k.gebaeude and b.reichweite >= 4 and not b.nur_gebaeude:
+        return -1
     return punkte - k.kosten * 0.5
 
 

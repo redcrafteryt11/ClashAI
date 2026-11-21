@@ -1,4 +1,5 @@
 import time
+from dataclasses import replace
 from pathlib import Path
 import torch
 from crki.gehirn.regeln import Zug, platz
@@ -6,7 +7,7 @@ from crki.karten import alle
 from crki.deck import DECK as DECK_INFO, datei
 from crki.replay.merkmale import BREITE, DECK, KOSTEN, merkmale, vokabel_laden
 from crki.replay.netz import ReplayGehirn
-from crki.sehen.kartennamen import zu_karte
+from crki.sehen.kartennamen import lesbar, zu_karte
 
 MODELL = datei("gehirn")
 WINCON = set(DECK_INFO["wincon"])
@@ -15,12 +16,16 @@ SPIELEN_AB = 0.4
 VOLL = 8.5
 
 
-def _gegner(lage):
-    return [e for e in lage.einheiten if not e.eigen and e.name in alle() and not alle()[e.name].zauber and not alle()[e.name].gebaeude]
+FLUGZEIT = {"arrows": 1.2, "giant-snowball": 0.8, "fireball": 1.0, "the-log": 0.6}
+
+
+def _gegner(lage, vorhalt=0.0):
+    feinde = [e for e in lage.einheiten if not e.eigen and e.name in alle() and not alle()[e.name].zauber and not alle()[e.name].gebaeude]
+    return [replace(e, y=min(e.y + min(alle()[e.name].tempo / 60 * vorhalt, 3.0), 31.0)) if e.y >= 10 else e for e in feinde]
 
 
 def ziel(karte, lage):
-    feinde = _gegner(lage)
+    feinde = _gegner(lage, FLUGZEIT.get(karte, 0.0))
     if karte == "the-log":
         boden = [e for e in feinde if not e.luft and e.y >= 12]
         if not boden:
@@ -83,7 +88,10 @@ class ReplayEntscheider:
         with torch.no_grad():
             z = self.netz.zustand(k, e, a)
             wahl = self.netz.wahl(z)[0]
+            gezwungen = 1 - float(torch.softmax(wahl, 0)[len(DECK)]) < SPIELEN_AB
             for i, karte in enumerate(DECK):
+                if gezwungen and (alle()[zu_karte(karte)[0]].zauber or alle()[zu_karte(karte)[0]].gebaeude):
+                    wahl[i] = -1e9
                 if karte not in spielbar or KOSTEN[karte] > lage.elixier + 0.2 or (not angriff and karte in WINCON) or ziel(karte, lage) is None:
                     wahl[i] = -1e9
             p = torch.softmax(wahl, 0)
@@ -95,7 +103,7 @@ class ReplayEntscheider:
             if 1 - warten < SPIELEN_AB and lage.elixier < VOLL:
                 if time.time() - self.letzte_info > 3:
                     self.letzte_info = time.time()
-                    print(f"         wartet ({warten:.0%}), {info} | erkannt: {lage.hand}")
+                    print(lesbar(f"         wartet ({warten:.0%}), {info} | erkannt: {lage.hand}"))
                 return None
             ort = self.netz.ort(torch.cat([z, self.netz.wahl_einbettung(torch.tensor([beste]))], -1))[0]
         karte = DECK[beste]
@@ -103,6 +111,8 @@ class ReplayEntscheider:
         zauber = alle()[name].zauber
         if not zauber:
             ort[: 17 * BREITE] = -1e9
+        if karte == "graveyard":
+            ort[15 * BREITE:] = -1e9
         feld = int(ort.argmax())
         x, y = feld % BREITE + 0.5, feld // BREITE + 0.5
         if karte in ZIEL_ZAUBER:
