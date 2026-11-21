@@ -66,7 +66,7 @@ def _hinter_turm(s, t):
     x, y = s.bald(t)
     if y < 12.0:
         return None
-    return (MITTE_X - 1.5 if x < MITTE_X else MITTE_X + 1.5), min(max(y + 4.0, 20.0), 24.0)
+    return (MITTE_X - 2.5 if x < MITTE_X else MITTE_X + 2.5), 25.0
 
 
 def _drauf_sicher(s, t):
@@ -112,7 +112,7 @@ def _bereit(lage, name):
 UEBERFALL_PAUSE = 6.0
 UEBERFALL = {
     "GoblinBarrel": ("Arrows", "Snowball", "Log", "Fireball"),
-    "GoblinDrill": ("Snowball", "Arrows", "Log", "SkeletonWarriors", "Skeletons"),
+    "GoblinDrill": ("SkeletonWarriors", "Skeletons", "Log"),
     "Miner": ("SkeletonWarriors", "Skeletons", "IceSpirits"),
 }
 _zuletzt = {}
@@ -185,26 +185,33 @@ def giant_gelegt(x, y):
     _giant.update(x=x, y=y, t=time.time())
 
 
-def _giant_an_der_bruecke(lage):
-    riese = next((e for e in lage.einheiten if e.eigen and e.name == "Giant" and 8.5 <= e.y <= 11.5), None)
+def _giant_am_turm(lage):
+    riese = next((e for e in lage.einheiten if e.eigen and e.name == "Giant" and 6.0 <= e.y <= 10.5), None)
     if riese:
         return riese.x
     if not _giant:
         return None
-    ankunft = max(_giant["y"] - 11.0, 0.0) / 0.75 + 1.0
-    if ankunft <= time.time() - _giant["t"] <= ankunft + 4.0:
+    vergangen = time.time() - _giant["t"]
+    ankunft = max(_giant["y"] - 10.0, 0.0) / 0.75 + 1.0
+    if ankunft <= vergangen <= ankunft + 8.0:
         return _giant["x"]
     return None
+
+
+def friedhof_reserviert(lage):
+    if NAME != "giant_gy" or "Graveyard" not in lage.hand or not _giant:
+        return False
+    return time.time() - _giant["t"] <= max(_giant["y"] - 10.0, 0.0) / 0.75 + 9.0
 
 
 def friedhof(lage):
     if NAME != "giant_gy" or not _bereit(lage, "Graveyard") or time.time() - _zuletzt.get("Graveyard", 0) < 8.0:
         return None
-    x = _giant_an_der_bruecke(lage)
+    x = _giant_am_turm(lage)
     if x is None:
         return None
     _zuletzt["Graveyard"] = time.time()
-    return Zug("Graveyard", *platz(3.5 if x < MITTE_X else 14.5, 5.5, True), "Friedhof auf den Turm")
+    return Zug("Graveyard", *platz(3.0 if x < MITTE_X else 15.0, 6.0, True), "Friedhof auf den Turm")
 
 
 def _verteidigen(lage, spuren, beantwortet):

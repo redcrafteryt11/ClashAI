@@ -13,7 +13,8 @@ from crki.emulator.fenster import GERAET, FensterBild, vollbild
 from crki.emulator.gpg import Emulator
 from crki.emulator.maus import Maus
 from crki.gehirn.allgemein import entscheide, verteidigen
-from crki.gehirn.konter import giant_gelegt, konter_zug
+from crki.gehirn.konter import friedhof_reserviert, giant_gelegt, konter_zug
+from crki.gehirn.zauber import pruefen as zauber_pruefen
 from crki.gehirn.replay_gehirn import MODELL, ReplayEntscheider
 from crki.gehirn.regeln import Lage
 from crki.karten import alle
@@ -237,6 +238,9 @@ def main():
                     zug = notfall if notfall and (gefahr or drueben) else replay.entscheide(lage, spielzeit, angriff=not gefahr)
                 else:
                     zug = entscheide(lage)
+                if zug and zug.grund.startswith("Replay") and zug.karte not in ("Graveyard", "Giant") and friedhof_reserviert(lage) and lage.elixier - alle()[zug.karte].kosten < 5:
+                    zug = None
+                zug = zauber_pruefen(zug, einheiten)
                 zonen = [q for q in z.get("zonen", []) if time.time() - q[2] < 2.5]
                 z["zonen"] = zonen
                 if zug and zug.karte in alle() and alle()[zug.karte].zauber and any(abs(zug.x - qx) < 3.5 and abs(zug.y - qy) < 3.5 for qx, qy, _ in zonen):

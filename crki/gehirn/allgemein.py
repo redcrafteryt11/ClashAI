@@ -46,7 +46,7 @@ def _vorhalt(e, sekunden=0.8):
 def gebaeude_ort(x, y):
     seite = 1 if x >= MITTE_X else -1
     if y < 18.0:
-        return MITTE_X + seite * 2.0, 20.5
+        return MITTE_X + seite * 1.0, 20.0
     return x - seite * 2.5, min(y + 1.5, 23.0)
 
 
@@ -103,8 +103,8 @@ def verteidigen(lage):
     if k.gebaeude:
         return _zug(k, *gebaeude_ort(bedrohung.x, bedrohung.y), f"{k.name} zieht {b.name} weg")
     if k.fern:
-        x = MITTE_X - 1.5 if bedrohung.x < MITTE_X else MITTE_X + 1.5
-        y = min(max(bedrohung.y + k.reichweite - 1.0, 20.0), 24.0)
+        x = MITTE_X - 2.5 if bedrohung.x < MITTE_X else MITTE_X + 2.5
+        y = 25.0 if k.name == "Witch" else min(max(bedrohung.y + 3.0, 21.5), 23.5)
         return _zug(k, x, y, f"{k.name} schießt aus der Mitte auf {b.name}")
     x = bedrohung.x + (MITTE_X - bedrohung.x) * 0.4
     return _zug(k, x, max(bedrohung.y + 2.5, 18.5), f"{k.name} gegen {b.name}")
