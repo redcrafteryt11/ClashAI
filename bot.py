@@ -154,6 +154,8 @@ def main():
                     zx, zy = feld_zu_pixel(zug.x, zug.y)
                     dauer = maus.karte_legen(links + round(sx * f), sy, links + round(zx * f), zy)
                     letzter_zug = time.time()
+                    if zug.karte in alle() and alle()[zug.karte].zauber:
+                        z.setdefault("zonen", []).append((zug.x, zug.y, letzter_zug))
                     spur.gelegt(zug.karte, zug.x, zug.y)
                     if replay:
                         replay.merken(zug.karte, zug.x, zug.y, spielzeit, True)
