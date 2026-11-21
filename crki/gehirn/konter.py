@@ -3,6 +3,7 @@ import time
 from crki.deck import NAME
 from crki.karten import alle
 from crki.zeiten import bis_wirkung
+from crki.gehirn.allgemein import gebaeude_ort
 
 MITTE_X = 9.0
 REAKTION = 1.0
@@ -33,9 +34,9 @@ def _kite(s, t):
 def _kanone(s, t):
     x, y = s.bald(t)
     start = 10.0 if _tempo(s) >= 1.5 else 15.0
-    if not start <= s.einheit.y <= 20.0:
+    if not start <= s.einheit.y <= 22.0:
         return None
-    return _mitte(x), 21.0
+    return gebaeude_ort(x, y)
 
 
 def _drauf(s, t):
@@ -112,7 +113,7 @@ UEBERFALL_PAUSE = 6.0
 UEBERFALL = {
     "GoblinBarrel": ("Arrows", "Snowball", "Log", "Fireball"),
     "GoblinDrill": ("Snowball", "Arrows", "Log", "SkeletonWarriors", "Skeletons"),
-    "Miner": ("SkeletonWarriors", "Skeletons", "IceSpirits", "Arrows"),
+    "Miner": ("SkeletonWarriors", "Skeletons", "IceSpirits"),
 }
 _zuletzt = {}
 
@@ -134,14 +135,21 @@ def belagerung(lage, roh):
     return None
 
 
-def pfeile(lage, roh):
+def pfeile(lage, roh, spuren):
     jetzt = time.time()
-    for e in roh:
-        if e.eigen or e.name not in PFEIL_ZIELE or not 3.0 <= e.y <= 17.0 or jetzt - _zuletzt.get("pfeil_" + e.name, 0) < 10.0:
+    if not _bereit(lage, "Arrows"):
+        return None
+    t = bis_wirkung("Arrows")
+    for s in spuren:
+        e = s.einheit
+        if e.name not in PFEIL_ZIELE or not 3.0 <= e.y <= 17.0 or not s.sicher(t) or jetzt - _zuletzt.get("pfeil_" + e.name, 0) < 10.0:
             continue
-        if _bereit(lage, "Arrows"):
-            _zuletzt["pfeil_" + e.name] = jetzt
-            return Zug("Arrows", *platz(e.x, e.y, True), f"Pfeile auf {e.name}")
+        if any(not r.eigen and r.name not in PFEIL_ZIELE and abs(r.x - e.x) < 1.2 and abs(r.y - e.y) < 1.2 for r in roh):
+            continue
+        if e.name == "Minions" and sum(o.einheit.name == "Minions" and abs(o.einheit.x - e.x) < 2.5 and abs(o.einheit.y - e.y) < 2.5 for o in spuren) < 2:
+            continue
+        _zuletzt["pfeil_" + e.name] = jetzt
+        return Zug("Arrows", *platz(*s.bald(t), True), f"Pfeile auf {e.name}", s.id)
     return None
 
 
@@ -164,7 +172,7 @@ def ueberfall(lage, roh):
 
 
 def konter_zug(lage, spuren, beantwortet, roh=()):
-    if zug := ueberfall(lage, roh) or belagerung(lage, roh) or (NAME == "giant_gy" and pfeile(lage, roh)):
+    if zug := ueberfall(lage, roh) or belagerung(lage, roh) or (NAME == "giant_gy" and pfeile(lage, roh, spuren)):
         return zug
     zug = _verteidigen(lage, spuren, beantwortet)
     return zug or friedhof(lage)

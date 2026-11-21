@@ -37,6 +37,13 @@ def _vorhalt(e, sekunden=0.8):
     return e.x, min(e.y + tempo * sekunden, 31)
 
 
+def gebaeude_ort(x, y):
+    seite = 1 if x >= MITTE_X else -1
+    if y < 18.0:
+        return MITTE_X + seite * 2.0, 20.5
+    return x - seite * 2.5, min(y + 1.5, 23.0)
+
+
 def _zug(k, x, y, grund):
     return Zug(k.name, *platz(x, y, k.zauber), grund)
 
@@ -77,7 +84,8 @@ def verteidigen(lage):
     vorne = feinde[0]
     gruppe = _gruppe(feinde, vorne)
     zauber = [k for k in karten if k.zauber and k.flaeche >= 2 and k.kosten <= 4]
-    if len(gruppe) >= 3 and zauber and _wert(gruppe) >= min(z.kosten for z in zauber) * 0.3 and any(_k(e.name).schwarm for e in gruppe):
+    zauber = [z for z in zauber if _zauber_wert(z, gruppe) >= z.kosten]
+    if len(gruppe) >= 3 and zauber and any(_k(e.name).schwarm for e in gruppe):
         z = min(zauber, key=lambda k: k.kosten)
         return _zug(z, *_vorhalt(vorne, 0.5), f"{z.name} auf Schwarm")
     bedrohung = max(feinde[:4], key=lambda e: _k(e.name).kosten)
@@ -87,7 +95,7 @@ def verteidigen(lage):
         return None
     k = bewertet[0][1]
     if k.gebaeude:
-        return _zug(k, MITTE_X - 0.5 if bedrohung.x < MITTE_X else MITTE_X + 0.5, 22.0, f"{k.name} in die Mitte gegen {b.name}")
+        return _zug(k, *gebaeude_ort(bedrohung.x, bedrohung.y), f"{k.name} zieht {b.name} weg")
     if k.fern:
         x = MITTE_X - 1.5 if bedrohung.x < MITTE_X else MITTE_X + 1.5
         y = min(max(bedrohung.y + k.reichweite - 1.0, 20.0), 24.0)
