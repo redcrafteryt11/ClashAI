@@ -3,12 +3,17 @@ from pathlib import Path
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "ultralytics"])
 from ultralytics import YOLO
 
-package = next(Path("/kaggle/input").rglob("*.bin"))
 work = Path("/tmp/data")
-print("Unpacking", package, flush=True)
-with tarfile.open(package) as t:
-    t.extractall(work)
-print("Unpacked", flush=True)
+package = next(Path("/kaggle/input").rglob("*.bin"), None)
+if package:
+    print("Unpacking", package, flush=True)
+    with tarfile.open(package) as t:
+        t.extractall(work)
+    print("Unpacked", flush=True)
+else:
+    source = next(Path("/kaggle/input").rglob("data.yaml")).parent
+    print("Copying", source, flush=True)
+    shutil.copytree(source, work, dirs_exist_ok=True)
 os.chdir(work)
 small = Path("small.txt").exists()
 model = YOLO("yolo11n.pt" if small else "start.pt")
