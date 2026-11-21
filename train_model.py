@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 from ultralytics import YOLO
 from crki.vision.classes_new import NAMES
+from crki.model_names import model_name
 from crki.onnx_fix import directml_fallback
 
 FOLDER = Path("data/dataset").resolve()
@@ -83,7 +84,7 @@ def arena_test():
     file = Path("data/model/model_history.json")
     history = json.loads(file.read_text()) if file.exists() else []
     if best and not any(abs(v["arena50"] - best[0].map50) < 1e-3 and abs(v["arena5095"] - best[0].map) < 1e-3 for v in history):
-        history.append({"name": f"Kaggle {len(history)}", "date": time.strftime("%Y-%m-%d"), "arena50": round(best[0].map50, 3), "arena5095": round(best[0].map, 3), "green50": round(best[1].map50, 3) if best[1] else None, "green5095": round(best[1].map, 3) if best[1] else None, "val_set": "new"})
+        history.append({"name": model_name(len(history)), "date": time.strftime("%Y-%m-%d"), "arena50": round(best[0].map50, 3), "arena5095": round(best[0].map, 3), "green50": round(best[1].map50, 3) if best[1] else None, "green5095": round(best[1].map, 3) if best[1] else None, "val_set": "new"})
         file.write_text(json.dumps(history, indent=1))
         print("Saved to the model history, see py stats.py")
 
