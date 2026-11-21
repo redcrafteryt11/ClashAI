@@ -7,7 +7,7 @@ from ultralytics import YOLO
 kaggle = Path("/kaggle/input").exists()
 here = Path.cwd()
 out = Path("/kaggle/working") if kaggle else here / "output"
-hours = float(sys.argv[1]) if len(sys.argv) > 1 else 11.0
+hours = next((float(a) for a in sys.argv[1:] if a.replace(".", "", 1).isdigit()), 11.0)
 work = Path("/tmp/data")
 package = next((Path("/kaggle/input") if kaggle else here).rglob("*.bin"), None)
 if package:
