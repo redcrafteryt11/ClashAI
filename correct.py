@@ -1,5 +1,6 @@
 import difflib
 import os
+import random
 import sys
 import time
 from collections import Counter
@@ -14,9 +15,13 @@ WINDOW = "Correct"
 GAME_GAP = 60000
 ADOPT = 4500
 DISTANCE = 2000
-CONFIDENT = 0.75
 SAMPLE = 10
 AUTO_ACCEPTED = FOLDER / "auto_accepted.txt"
+PHANTOMS = FOLDER / "phantoms.txt"
+AUTO_CONF = 0.9
+PHANTOM_HITS = 3
+PHANTOM_RADIUS = 0.025
+DEFAULT_SIZE = (0.06, 0.05)
 SEARCH = 70
 MIN_HITS = 0.45
 MIN_SUGGESTION = 0.25
@@ -72,6 +77,28 @@ def find(text):
     return list(dict.fromkeys(exact + begin + german + part + similar))[:9]
 
 
+def box_sizes():
+    names = list(dict.fromkeys(CHECKED.read_text().split()))[-1500:] if CHECKED.exists() else []
+    sizes = {}
+    for n in names:
+        f = FOLDER / "labels" / f"{n}.txt"
+        if f.exists():
+            for t in (z.split() for z in f.read_text().splitlines()):
+                if len(t) == 5:
+                    sizes.setdefault(int(t[0]), []).append((float(t[3]), float(t[4])))
+    return {k: tuple(np.median(np.array(v), axis=0)) for k, v in sizes.items() if len(v) >= 3}
+
+
+def load_phantoms():
+    if not PHANTOMS.exists():
+        return []
+    return [(int(t[0]), float(t[1]), float(t[2])) for t in (z.split() for z in PHANTOMS.read_text().splitlines()) if len(t) == 3]
+
+
+def is_phantom(box, phantoms):
+    return 0 < box[5] < AUTO_CONF and sum(k == box[0] and abs(x - box[1]) < PHANTOM_RADIUS and abs(y - box[2]) < PHANTOM_RADIUS for k, x, y in phantoms) >= PHANTOM_HITS
+
+
 def iou(a, c):
     ax0, ay0, ax1, ay1 = a[1] - a[3] / 2, a[2] - a[4] / 2, a[1] + a[3] / 2, a[2] + a[4] / 2
     cx0, cy0, cx1, cy1 = c[1] - c[3] / 2, c[2] - c[4] / 2, c[1] + c[3] / 2, c[2] + c[4] / 2
@@ -121,12 +148,13 @@ def follow(box, old_image, image):
     return [box[0], (nx0 + (x1 - x0) / 2) / b, (ny0 + (y1 - y0) / 2) / h, w, hh, -1.0]
 
 
-def prepare(name, suggestion, image, prev, old_image):
+def prepare(name, suggestion, image, prev, old_image, phantoms):
     saved = [[*box, 0.5] for box in load_one(name)]
     new = suggestion.box_list(image)
     if new is None:
         new = saved
     else:
+        new = [m for m in new if not is_phantom(m, phantoms)]
         new += [g for g in saved if not any(iou(g, m) > 0.3 for m in new)]
     if not prev:
         return new
@@ -144,7 +172,7 @@ def prepare(name, suggestion, image, prev, old_image):
 
 
 def confident(box_list, prev):
-    if prev is None or any(box[5] < CONFIDENT for box in box_list):
+    if any(box[5] < AUTO_CONF for box in box_list):
         return False
     return bool(box_list) or not prev
 
@@ -197,11 +225,12 @@ def main():
         print(f"Thinned: images at least {DISTANCE / 1000:.0f} s apart, {len(pending)} -> {len(thinned)}")
         pending = thinned
     print(f"{len(pending)} images open, {len(done)} already checked")
-    print("Drag = new box (inside a box: hold Ctrl), drag box = move, drag corner = resize")
+    print("Drag = new box, click = new box in the usual size of the class (inside a box: hold Ctrl), drag box = move, drag corner = resize")
     print("1-0 = deck class, T = search in window (empty: enemies of this game), right click = delete")
-    print("Space = ok, X = discard, Z = undo, B = boxes from previous image on/off, Q = quit")
+    print("Space = ok, X = discard, Z = undo, B = boxes from previous image on/off, Esc = cancel new box, Q = quit")
     print("With --auto-accept, confident images pass automatically")
     suggestion = Suggestion()
+    sizes, phantoms = box_sizes(), load_phantoms()
     cv2.namedWindow(WINDOW)
     z = {"mouse": (0, 0), "mode": None, "new": None, "search": None, "adopt": "--no-prev" not in sys.argv}
     recent, prev, prev_name, prev_image, game = None, None, None, None, Counter()
@@ -222,10 +251,10 @@ def main():
         if recent:
             box_list = [[*box, 1.0] for box in load_one(name)]
         else:
-            box_list = prepare(name, suggestion, image, prev if z["adopt"] and close and int(name) - int(prev_name) < ADOPT else None, prev_image)
+            box_list = prepare(name, suggestion, image, prev if z["adopt"] and close and int(name) - int(prev_name) < ADOPT else None, prev_image, phantoms)
         if auto_accept and not recent and confident(box_list, prev if close and int(name) - int(prev_name) < ADOPT else None):
             accepted += 1
-            if accepted % SAMPLE:
+            if random.random() >= 1 / SAMPLE:
                 store(name, [box[:5] for box in box_list])
                 with open(AUTO_ACCEPTED, "a") as d:
                     d.write(name + "\n")
@@ -273,12 +302,18 @@ def main():
                     x0, y0 = z["start"]
                     if abs(px - x0) > 4 and abs(py - y0) > 4:
                         z["new"] = ((x0 + px) / 2 / b, (y0 + py) / 2 / h, abs(px - x0) / b, abs(py - y0) / h)
+                    elif abs(px - x0) <= 4 and abs(py - y0) <= 4:
+                        z["new"] = (px / b, py / h, None, None)
                 z["mode"] = None
             elif event == cv2.EVENT_RBUTTONDOWN:
                 i = under(px, py)
                 if i is not None:
                     history.append([list(x) for x in box_list])
-                    box_list.pop(i)
+                    gone = box_list.pop(i)
+                    if 0 < gone[5] < 1:
+                        phantoms.append((gone[0], gone[1], gone[2]))
+                        with open(PHANTOMS, "a") as d:
+                            d.write(f"{gone[0]} {gone[1]:.4f} {gone[2]:.4f}\n")
 
         cv2.setMouseCallback(WINDOW, mouse)
 
@@ -287,7 +322,10 @@ def main():
             recent = k
             history.append([list(x) for x in box_list])
             if z["new"]:
-                box_list.append([k, *z["new"], 1.0])
+                x, y, w, hh = z["new"]
+                if w is None:
+                    w, hh = sizes.get(k, DEFAULT_SIZE)
+                box_list.append([k, x, y, w, hh, 1.0])
                 z["new"] = None
             elif (i := under(*z["mouse"])) is not None:
                 box_list[i][0], box_list[i][5] = k, 1.0
@@ -345,6 +383,8 @@ def main():
                 number = (keycode - ord("1")) % 10
                 if number < len(fast):
                     assign_cls(fast[number])
+            elif keycode == 27:
+                z["new"] = None
             elif keycode in (ord("t"), 9):
                 z["search"] = ""
             elif keycode == ord("b"):
