@@ -17,3 +17,5 @@ runs/
 .env
 .env.*
 !example.env
+
+*.bin

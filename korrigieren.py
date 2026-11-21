@@ -14,6 +14,9 @@ FENSTER = "Korrigieren"
 SPIEL_LUECKE = 60000
 UEBERNEHMEN = 4500
 ABSTAND = 2000
+SICHER = 0.75
+STICHPROBE = 10
+DURCHGEWUNKEN = ORDNER / "durchgewunken.txt"
 SUCHEN = 70
 MIN_TREFFER = 0.45
 MIN_VORSCHLAG = 0.25
@@ -140,6 +143,12 @@ def vorbereiten(name, vorschlag, bild, vorher, alt_bild):
     return neu
 
 
+def sicher(boxen, vorher):
+    if vorher is None or any(box[5] < SICHER for box in boxen):
+        return False
+    return bool(boxen) or not vorher
+
+
 def farbe(conf):
     if conf < 0:
         return (255, 170, 0)
@@ -191,11 +200,15 @@ def main():
     print("Box ziehen = neu (in einer Box: Strg halten), Box ziehen = verschieben, Ecke ziehen = Größe")
     print("1-0 = Deck-Klasse, T = Suche im Fenster (leer: Gegner dieses Spiels), Rechtsklick = löschen")
     print("Leertaste = ok, X = wegwerfen, Z = rückgängig, B = Boxen vom Bild davor an/aus, Q = beenden")
+    print("Mit --durchwinken gehen sichere Bilder automatisch durch")
     vorschlag = Vorschlag()
     cv2.namedWindow(FENSTER)
     z = {"maus": (0, 0), "modus": None, "neu": None, "suche": None, "uebernehmen": "--ohne-vorher" not in sys.argv}
     letzte, vorher, vorher_name, vorher_bild, spiel = None, None, None, None, Counter()
-    start, geschafft = time.time(), 0
+    start, geschafft, gewunken = time.time(), 0, 0
+    durchwinken = "--durchwinken" in sys.argv
+    if durchwinken:
+        print(f"Durchwink-Modus: sichere Bilder gehen automatisch durch, jedes {STICHPROBE}. wird dir zur Kontrolle gezeigt")
 
     for nr, name in enumerate(offen):
         bild = cv2.imread(str(ORDNER / "images" / f"{name}.jpg"))
@@ -207,9 +220,20 @@ def main():
         if not (nah and int(name) - int(vorher_name) < SPIEL_LUECKE):
             spiel = Counter()
         if letzte:
-            boxen = [[*b, 1.0] for b in laden(name)]
+            boxen = [[*box, 1.0] for box in laden(name)]
         else:
             boxen = vorbereiten(name, vorschlag, bild, vorher if z["uebernehmen"] and nah and int(name) - int(vorher_name) < UEBERNEHMEN else None, vorher_bild)
+        if durchwinken and not letzte and sicher(boxen, vorher if nah and int(name) - int(vorher_name) < UEBERNEHMEN else None):
+            gewunken += 1
+            if gewunken % STICHPROBE:
+                speichern(name, [box[:5] for box in boxen])
+                with open(DURCHGEWUNKEN, "a") as d:
+                    d.write(name + "\n")
+                fertig.add(name)
+                spiel.update(box[0] for box in boxen)
+                vorher, vorher_name, vorher_bild = [list(box) for box in boxen], name, bild
+                continue
+            print(f"Stichprobe: {name} wäre durchgewunken worden, bitte prüfen")
         verlauf = []
         z.update(modus=None, neu=None, suche=None)
 
@@ -346,7 +370,7 @@ def main():
                 break
         if taste == ord("q"):
             break
-    print(f"Diese Runde: {geschafft} Bilder in {(time.time() - start) / 60:.0f} min, noch {len(offen) - geschafft} offen, insgesamt {len(fertig)} geprüft")
+    print(f"Diese Runde: {geschafft} Bilder selbst, {gewunken - gewunken // STICHPROBE} durchgewunken, in {(time.time() - start) / 60:.0f} min, insgesamt {len(fertig)} geprüft")
 
 
 if __name__ == "__main__":
