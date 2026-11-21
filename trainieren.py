@@ -40,6 +40,11 @@ def aufteilen():
         if datei.exists():
             namen_liste = [n for n in datei.read_text().split() if (ORDNER / "images" / f"{n}.jpg").exists()]
             extra += namen_liste
+    kuenstlich_datei = ORDNER / "kuenstlich.txt"
+    if kuenstlich_datei.exists():
+        kuenstlich = [n for n in kuenstlich_datei.read_text().split() if (ORDNER / "images" / f"{n}.jpg").exists()]
+        random.Random(1).shuffle(kuenstlich)
+        extra += kuenstlich[:(len(namen) - test + len(extra)) // 9]
     arena = Path("daten/arenatest").resolve()
     arena_namen = sorted(set((arena / "geprueft.txt").read_text().split())) if (arena / "geprueft.txt").exists() else []
     pruefen = [str(ORDNER / "images" / f"{n}.jpg") for n in namen[:test]] + [str(arena / "images" / f"{n}.jpg") for n in arena_namen]
