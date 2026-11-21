@@ -32,6 +32,14 @@ from crki.zustand.gegner_spur import GegnerSpur
 F9, F10 = 0x78, 0x79
 
 
+def turm_balken(bild):
+    werte = []
+    for x0, x1 in ((100, 195), (415, 510)):
+        a = bild[138:162, x0:x1].astype(int)
+        werte.append(int(((a[:, :, 2] > 170) & (a[:, :, 1] < 90) & (a[:, :, 0] < 110)).sum()))
+    return werte
+
+
 def falsch(e):
     if e.eigen or e.name not in alle():
         return False
@@ -171,6 +179,7 @@ def main():
                         time.sleep(0.05)
                         continue
                     handerkennung.neues_spiel()
+                    z["turm_weg"], z["turm_leer"] = [False, False], [0.0, 0.0]
                     if replay:
                         z["auswerten"] = (list(replay.zuege), time.time())
                         replay.neues_spiel()
@@ -227,7 +236,15 @@ def main():
                 print(text)
             if z["aktiv"] and not z["aktion"] and not z["erledigt"] and bild_zeit > z.get("aktion_ende", 0.0) + PAUSE and time.time() - bild_zeit < MAX_ALTER + dauer_ms / 1000:
                 t0 = time.time()
-                lage = Lage(elix, [k[0] for k in karten if k[2]], z["gegner"], einheiten)
+                weg, leer = z.setdefault("turm_weg", [False, False]), z.setdefault("turm_leer", [0.0, 0.0])
+                for i, w in enumerate(turm_balken(bild)):
+                    if w >= 15:
+                        leer[i] = 0.0
+                    elif not leer[i]:
+                        leer[i] = bild_zeit
+                    elif bild_zeit - leer[i] > 3.0:
+                        weg[i] = True
+                lage = Lage(elix, [k[0] for k in karten if k[2]], z["gegner"], einheiten, 0 if weg[0] else 1, 0 if weg[1] else 1)
                 zug = konter_zug(lage, stabil, beantwortet, roh_einheiten)
                 if zug:
                     pass
@@ -238,6 +255,8 @@ def main():
                     zug = notfall if notfall and (gefahr or drueben) else replay.entscheide(lage, spielzeit, angriff=not gefahr)
                 else:
                     zug = entscheide(lage)
+                if zug and zug.grund.startswith("Replay") and zug.karte == "Graveyard":
+                    zug = None
                 if zug and zug.grund.startswith("Replay") and zug.karte not in ("Graveyard", "Giant") and friedhof_reserviert(lage) and lage.elixier - alle()[zug.karte].kosten < 5:
                     zug = None
                 zug = zauber_pruefen(zug, einheiten)

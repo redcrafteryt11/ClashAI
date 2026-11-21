@@ -211,7 +211,11 @@ def friedhof(lage):
     if x is None:
         return None
     _zuletzt["Graveyard"] = time.time()
-    return Zug("Graveyard", *platz(3.0 if x < MITTE_X else 15.0, 6.0, True), "Friedhof auf den Turm")
+    links = x < MITTE_X
+    steht = lage.turm_hp_links if links else lage.turm_hp_rechts
+    if steht:
+        return Zug("Graveyard", *platz(3.0 if links else 15.0, 6.0, True), "Friedhof auf den Turm")
+    return Zug("Graveyard", *platz(MITTE_X, 2.0, True), "Friedhof auf den König")
 
 
 def _verteidigen(lage, spuren, beantwortet):
