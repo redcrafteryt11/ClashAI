@@ -66,7 +66,7 @@ def _hinter_turm(s, t):
     x, y = s.bald(t)
     if y < 12.0:
         return None
-    return (MITTE_X - 2.5 if x < MITTE_X else MITTE_X + 2.5), 25.0
+    return (MITTE_X - 3.0 if x < MITTE_X else MITTE_X + 3.0), 26.0
 
 
 def _drauf_sicher(s, t):

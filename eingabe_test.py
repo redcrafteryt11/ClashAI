@@ -52,7 +52,7 @@ def main():
         print(f"{art:<8} {treffer}/{VERSUCHE} gelegt, Schnitt {ergebnis[art][1]:.0f} ms")
     beste = min((a for a in ARTEN if ergebnis[a][0] == VERSUCHE), key=lambda a: ergebnis[a][1], default=None)
     if beste:
-        print(f"\nSchnellste sichere Methode: {beste}. Zum Benutzen vor py bot.py eingeben: $env:CRKI_EINGABE=\"{beste}\"")
+        print(f"\nSchnellste sichere Methode: {beste}. Standard ist schnell, andere Methode per $env:CRKI_EINGABE=\"{beste}\"")
     else:
         print("\nKeine Methode hat alle Versuche geschafft, bleib bei drag.")
 

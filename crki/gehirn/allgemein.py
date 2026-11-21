@@ -103,8 +103,8 @@ def verteidigen(lage):
     if k.gebaeude:
         return _zug(k, *gebaeude_ort(bedrohung.x, bedrohung.y), f"{k.name} zieht {b.name} weg")
     if k.fern:
-        x = MITTE_X - 2.5 if bedrohung.x < MITTE_X else MITTE_X + 2.5
-        y = 25.0 if k.name == "Witch" else min(max(bedrohung.y + 3.0, 21.5), 23.5)
+        x = (MITTE_X - 3.0 if bedrohung.x < MITTE_X else MITTE_X + 3.0) if k.name == "Witch" else (MITTE_X - 2.5 if bedrohung.x < MITTE_X else MITTE_X + 2.5)
+        y = 26.0 if k.name == "Witch" else min(max(bedrohung.y + 3.0, 21.5), 23.5)
         return _zug(k, x, y, f"{k.name} schießt aus der Mitte auf {b.name}")
     x = bedrohung.x + (MITTE_X - bedrohung.x) * 0.4
     return _zug(k, x, max(bedrohung.y + 2.5, 18.5), f"{k.name} gegen {b.name}")

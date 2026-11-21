@@ -6,7 +6,7 @@ from crki.emulator.fenster import GERAET, _bereich, _fenster
 
 user32 = ctypes.windll.user32
 LINKS_RUNTER, LINKS_HOCH = 0x0002, 0x0004
-ART = os.environ.get("CRKI_EINGABE", "drag")
+ART = os.environ.get("CRKI_EINGABE", "schnell")
 
 
 class MAUSEINGABE(ctypes.Structure):

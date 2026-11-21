@@ -135,4 +135,6 @@ class ReplayEntscheider:
             x, y = ziel(karte, lage)
         elif karte == "hog-rider":
             x, y = (3.5 if x < 9 else 14.5), 17.5
+        if not zauber:
+            x, y = min(max(x, 1.5), 16.5), min(y, 28.0)
         return Zug(name, *platz(x, y, zauber), f"Replay, warten {warten:.0%} | {info}")
