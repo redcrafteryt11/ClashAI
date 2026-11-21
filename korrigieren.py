@@ -163,6 +163,11 @@ def main():
     if "--arena" not in sys.argv:
         test = Path("daten/arenatest/images")
         offen = [n for n in offen if not (test / f"{n}.jpg").exists()]
+    von, bis = DECK["zeitraum"]
+    vorher = len(offen)
+    offen = [n for n in offen if not n.isdigit() or von <= int(n) < bis]
+    if vorher != len(offen):
+        print(f"Nur Bilder aus Spielen mit diesem Deck: {vorher} -> {len(offen)} (anderes Deck: $env:CRKI_DECK=\"hog26\")")
     offen = sorted(offen, key=lambda n: int(n) if n.isdigit() else 0)
     if "--alle" not in sys.argv:
         duenn, zuletzt = [], None

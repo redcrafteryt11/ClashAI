@@ -14,6 +14,7 @@ DECKS = {
         "pflicht": (),
         "min_gleich": 8,
         "klassen": ("hog_rider", "musketeer", "cannon", "ice_golem", "ice_spirit", "skeleton", "the_log", "fireball", "knight", "minion"),
+        "zeitraum": (0, 1795206600000),
     },
     "giant_gy": {
         "karten": ("giant", "witch", "bowler", "graveyard", "giant-snowball", "guards", "tesla", "arrows"),
@@ -22,6 +23,7 @@ DECKS = {
         "pflicht": ("giant", "graveyard"),
         "min_gleich": 6,
         "klassen": ("giant", "witch", "bowler", "guard", "tesla", "skeleton", "giant_snowball", "arrows", "graveyard", "knight"),
+        "zeitraum": (1795206600000, 10 ** 14),
     },
 }
 NAME = os.environ.get("CRKI_DECK", "giant_gy")
