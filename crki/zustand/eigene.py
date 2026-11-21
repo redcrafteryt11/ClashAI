@@ -3,7 +3,7 @@ from dataclasses import replace
 
 RADIUS = 4.0
 ERZEUGER = {"Witch": ({"Skeletons"}, 3.5, None), "Graveyard": ({"Skeletons"}, 4.5, 11.0), "Tombstone": ({"Skeletons"}, 3.0, None)}
-VERWECHSELT = {"Bowler": {"ElixirGolem", "Golem", "IceGolemite", "ElectroGiant", "Giant", "GiantSkeleton", "Pekka", "MegaKnight"}, "Witch": {"Musketeer", "WitchMother", "DarkWitch", "Wizard"}}
+VERWECHSELT = {"Bowler": {"ElixirGolem", "Golem", "IceGolemite", "ElectroGiant", "Giant", "GiantSkeleton", "Pekka", "MegaKnight"}, "Witch": {"Musketeer", "WitchMother", "DarkWitch", "Wizard"}, "SkeletonWarriors": {"Barbarians", "Knight", "Skeletons", "SkeletonArmy", "EliteBarbarians"}}
 FRISCH = 4.0
 HALTEN = 2.0
 NEU = 8.0

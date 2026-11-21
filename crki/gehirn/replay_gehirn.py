@@ -38,7 +38,10 @@ def ziel(karte, lage):
         radius = 16.0 if karte == "arrows" else 6.25
         beste, wert = None, 0
         for e in feinde:
-            nah = [f for f in feinde if (f.x - e.x) ** 2 + (f.y - e.y) ** 2 <= radius]
+            nah = []
+            for f in feinde:
+                if (f.x - e.x) ** 2 + (f.y - e.y) ** 2 <= radius and all(abs(f.x - g.x) + abs(f.y - g.y) > 0.8 for g in nah):
+                    nah.append(f)
             w = sum(alle()[f.name].kosten for f in nah)
             schwarm = sum(alle()[f.name].schwarm for f in nah)
             if (schwarm >= 2 or len(nah) >= 3 or len(nah) >= 2 and w >= 6) and w > wert:
@@ -126,7 +129,9 @@ class ReplayEntscheider:
             ort[15 * BREITE:] = -1e9
         feld = int(ort.argmax())
         x, y = feld % BREITE + 0.5, feld // BREITE + 0.5
-        if karte in ZIEL_ZAUBER:
+        if karte == "graveyard":
+            x, y = (3.5 if x < 9 else 14.5), 8.0
+        elif karte in ZIEL_ZAUBER:
             x, y = ziel(karte, lage)
         elif karte == "hog-rider":
             x, y = (3.5 if x < 9 else 14.5), 17.5
