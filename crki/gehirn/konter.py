@@ -3,7 +3,7 @@ import time
 from crki.deck import NAME
 from crki.karten import alle
 from crki.zeiten import bis_wirkung
-from crki.gehirn.allgemein import gebaeude_ort
+from crki.gehirn.allgemein import gebaeude_ort, vor_turm
 
 MITTE_X = 9.0
 REAKTION = 1.0
@@ -59,7 +59,7 @@ def _zauber(s, t):
     x, y = s.bald(t)
     if y < 13.0:
         return None
-    return x, y
+    return x, vor_turm(x, y, s.einheit.y)
 
 
 def _hinter_turm(s, t):
@@ -186,13 +186,13 @@ def giant_gelegt(x, y):
 
 
 def _giant_an_der_bruecke(lage):
-    riese = next((e for e in lage.einheiten if e.eigen and e.name == "Giant" and e.y <= 17.5), None)
+    riese = next((e for e in lage.einheiten if e.eigen and e.name == "Giant" and 8.5 <= e.y <= 11.5), None)
     if riese:
         return riese.x
     if not _giant:
         return None
-    ankunft = max(_giant["y"] - 16.0, 0.0) / 0.75 + 1.0
-    if ankunft <= time.time() - _giant["t"] <= ankunft + 6.0:
+    ankunft = max(_giant["y"] - 11.0, 0.0) / 0.75 + 1.0
+    if ankunft <= time.time() - _giant["t"] <= ankunft + 4.0:
         return _giant["x"]
     return None
 
@@ -204,7 +204,7 @@ def friedhof(lage):
     if x is None:
         return None
     _zuletzt["Graveyard"] = time.time()
-    return Zug("Graveyard", *platz(3.5 if x < MITTE_X else 14.5, 8.0, True), "Friedhof hinter den Giant")
+    return Zug("Graveyard", *platz(3.5 if x < MITTE_X else 14.5, 5.5, True), "Friedhof auf den Turm")
 
 
 def _verteidigen(lage, spuren, beantwortet):

@@ -31,10 +31,16 @@ def _wert(gruppe):
     return sum(_k(n).kosten * min(c / max(_k(n).anzahl, 1), 1) for n, c in anzahl.items())
 
 
+def vor_turm(x, y, jetzt_y):
+    if y > 21.0 and (abs(x - LINKS_X) < 2.5 or abs(x - RECHTS_X) < 2.5):
+        return max(21.0, jetzt_y)
+    return y
+
+
 def _vorhalt(e, sekunden=0.8):
     k = _k(e.name)
     tempo = (k.tempo if k else 60) / 60
-    return e.x, min(e.y + tempo * sekunden, 31)
+    return e.x, vor_turm(e.x, min(e.y + tempo * sekunden, 31), e.y)
 
 
 def gebaeude_ort(x, y):

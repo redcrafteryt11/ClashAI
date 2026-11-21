@@ -130,7 +130,7 @@ class ReplayEntscheider:
         feld = int(ort.argmax())
         x, y = feld % BREITE + 0.5, feld // BREITE + 0.5
         if karte == "graveyard":
-            x, y = (3.5 if x < 9 else 14.5), 8.0
+            x, y = (3.5 if x < 9 else 14.5), 5.5
         elif karte in ZIEL_ZAUBER:
             x, y = ziel(karte, lage)
         elif karte == "hog-rider":
