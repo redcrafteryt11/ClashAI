@@ -1,0 +1,31 @@
+import sys
+from pathlib import Path
+from ultralytics import YOLO
+
+FOLDER = Path("data/dataset")
+TEACHER = FOLDER / "teacher"
+MODEL = Path("data/model/teacher.pt")
+TEST = Path("data/arena_test/images")
+
+
+def main():
+    if not MODEL.exists():
+        print(f"Missing {MODEL}: download best.pt of the teacher run from Kaggle and save it there")
+        return
+    TEACHER.mkdir(exist_ok=True)
+    checked = set((FOLDER / "checked.txt").read_text().split())
+    redo = "--redo" in sys.argv
+    images = [p for p in sorted((FOLDER / "images").glob("*.jpg")) if p.stem.isdigit() and p.stem not in checked and not (TEST / p.name).exists() and (redo or not (TEACHER / f"{p.stem}.txt").exists())]
+    print(f"Teacher labels {len(images)} images")
+    model = YOLO(str(MODEL))
+    for i in range(0, len(images), 32):
+        part = images[i:i + 32]
+        for path, result in zip(part, model.predict([str(p) for p in part], imgsz=640, conf=0.25, iou=0.6, device=0, verbose=False, half=True)):
+            rows = [f"{int(k)} {x:.5f} {y:.5f} {w:.5f} {h:.5f} {c:.3f}" for (x, y, w, h), k, c in zip(result.boxes.xywhn.tolist(), result.boxes.cls.tolist(), result.boxes.conf.tolist())]
+            (TEACHER / f"{path.stem}.txt").write_text("\n".join(rows))
+        print(f"  {min(i + 32, len(images))}/{len(images)}", end="\r")
+    print(f"\nDone. Now: py correct.py --hard --auto-accept")
+
+
+if __name__ == "__main__":
+    main()

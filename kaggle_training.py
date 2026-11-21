@@ -23,9 +23,12 @@ os.chdir(work)
 gpus = list(range(torch.cuda.device_count()))
 memory = torch.cuda.get_device_properties(0).total_memory / 1e9
 batch = 64 if len(gpus) == 1 and memory > 30 else 32
+if Path("teacher.txt").exists():
+    batch //= 2
 print(f"GPUs: {len(gpus)} x {torch.cuda.get_device_name(0)}, {memory:.0f} GB, batch {batch}, max {hours} h", flush=True)
-small, big = Path("small.txt").exists(), Path("big.txt").exists()
-start = "yolo11n.pt" if small else "yolo11m.pt" if big else "start.pt"
+small, big, teacher = Path("small.txt").exists(), Path("big.txt").exists(), Path("teacher.txt").exists()
+big = big or teacher
+start = "yolo11x.pt" if teacher else "yolo11n.pt" if small else "yolo11m.pt" if big else "start.pt"
 model = YOLO(start)
 print("Model:", start, flush=True)
 settings = dict(epochs=300, patience=40, time=hours, lr0=0.001, mosaic=0.6, mixup=0.1, close_mosaic=15, save_period=10) if big else dict(epochs=120 if small else 60, patience=15, lr0=0.0005, mosaic=0.4)

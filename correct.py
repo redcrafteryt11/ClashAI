@@ -18,6 +18,7 @@ DISTANCE = 2000
 SAMPLE = 10
 AUTO_ACCEPTED = FOLDER / "auto_accepted.txt"
 PHANTOMS = FOLDER / "phantoms.txt"
+TEACHER = FOLDER / "teacher"
 AUTO_CONF = 0.9
 PHANTOM_HITS = 3
 PHANTOM_RADIUS = 0.025
@@ -116,7 +117,10 @@ class Suggestion:
         except Exception as error:
             print("No new suggestions, using saved boxes:", error)
 
-    def box_list(self, image):
+    def box_list(self, image, name=None):
+        taught = TEACHER / f"{name}.txt"
+        if name and taught.exists():
+            return [[int(v[0]), *map(float, v[1:6])] for v in (line.split() for line in taught.read_text().splitlines()) if len(v) == 6]
         if not self.e:
             return None
         x, f, left, top_pad = self.e._prepare(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
@@ -150,7 +154,7 @@ def follow(box, old_image, image):
 
 def prepare(name, suggestion, image, prev, old_image, phantoms):
     saved = [[*box, 0.5] for box in load_one(name)]
-    new = suggestion.box_list(image)
+    new = suggestion.box_list(image, name)
     if new is None:
         new = saved
     else:
@@ -195,7 +199,7 @@ def hardest_first(pending, suggestion):
     scores = {}
     for i, name in enumerate(pending):
         image = cv2.imread(str(FOLDER / "images" / f"{name}.jpg"))
-        boxes = suggestion.box_list(image) if image is not None else []
+        boxes = (suggestion.box_list(image, name) or []) if image is not None else []
         scores[name] = sum(1 - abs(box[5] - 0.55) / 0.45 for box in boxes if box[5] < 0.9)
         if i % 500 == 499:
             print(f"  {i + 1}/{len(pending)}")
@@ -237,7 +241,7 @@ def main():
         print(f"Thinned: images at least {DISTANCE / 1000:.0f} s apart, {len(pending)} -> {len(thinned)}")
         pending = thinned
     suggestion = Suggestion()
-    if "--hard" in sys.argv and suggestion.e:
+    if "--hard" in sys.argv and (suggestion.e or TEACHER.exists()):
         pending = hardest_first(pending, suggestion)
     print(f"{len(pending)} images open, {len(done)} already checked")
     print("Drag = new box, click = new box in the usual size of the class (inside a box: hold Ctrl), drag box = move, drag corner = resize")

@@ -36,6 +36,8 @@ def main():
             text(z, "small.txt", "yolo11n")
         if "--big" in sys.argv:
             text(z, "big.txt", "yolo11m")
+        if "--teacher" in sys.argv:
+            text(z, "teacher.txt", "yolo11x")
         z.add(START, "start.pt")
         for i, (name, image) in enumerate(files.items()):
             z.add(image, f"images/{name}")
