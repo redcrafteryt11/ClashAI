@@ -43,7 +43,7 @@ def turm_balken(bild):
 def falsch(e):
     if e.eigen or e.name not in alle():
         return False
-    if e.y < 3.0 or any(x0 <= e.x <= x1 and 3.0 <= e.y <= 7.5 for x0, x1 in ((2.0, 5.0), (13.0, 16.0))):
+    if e.y < 3.0 or any(x0 <= e.x <= x1 and (3.0 <= e.y <= 7.5 or 21.0 <= e.y <= 25.0) for x0, x1 in ((1.5, 6.0), (12.0, 16.5))) or 6.5 <= e.x <= 11.5 and e.y >= 25.0:
         return True
     return alle()[e.name].gebaeude and e.y >= 16.5 and e.name != "GoblinDrill"
 taste = ctypes.windll.user32.GetAsyncKeyState
