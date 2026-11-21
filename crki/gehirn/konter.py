@@ -187,10 +187,10 @@ def giant_gelegt(x, y):
 
 def _giant_am_turm(lage):
     riese = next((e for e in lage.einheiten if e.eigen and e.name == "Giant" and 6.0 <= e.y <= 10.5), None)
+    if not _giant or time.time() - _giant["t"] > 35.0:
+        return None
     if riese:
         return riese.x
-    if not _giant:
-        return None
     vergangen = time.time() - _giant["t"]
     ankunft = max(_giant["y"] - 10.0, 0.0) / 0.75 + 1.0
     if ankunft <= vergangen <= ankunft + 8.0:
