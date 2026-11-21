@@ -8,8 +8,8 @@ from crki.emulator.maus import Maus
 from crki.sehen.hand import HandErkennung, elixier
 from crki.sehen.kartennamen import zu_karte
 
-ARTEN = ("drag", "schnell", "tippen")
 VERSUCHE = int(sys.argv[1]) if len(sys.argv) > 1 else 10
+ARTEN = tuple(sys.argv[2:]) or ("drag", "mittel", "schnell", "tippen")
 
 
 def bereich(roh):

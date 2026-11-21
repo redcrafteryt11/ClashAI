@@ -43,7 +43,7 @@ class Maus:
             time.sleep(0.025)
             self._tippen(bx, by)
         else:
-            schritte, halten, warten, ende = {"schnell": (2, 0.02, 0.01, 0.02), "drag": (8, 0.04, 0.01, 0.03)}[art]
+            schritte, halten, warten, ende = {"schnell": (2, 0.02, 0.01, 0.02), "mittel": (4, 0.03, 0.01, 0.025), "drag": (8, 0.04, 0.01, 0.03)}[art]
             user32.SetCursorPos(ax, ay)
             _taste(LINKS_RUNTER)
             time.sleep(halten)
