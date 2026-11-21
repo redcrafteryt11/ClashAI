@@ -13,10 +13,11 @@ def main():
     if not PROTOKOLL.exists():
         print("Noch keine Messungen. Lass erst den Bot ein paar Spiele spielen.")
         return
+    print("Gemessen werden nur Zauber. Truppen brauchen im Spiel immer 1 Sekunde, bis sie loslaufen, auch wenn man sie früher sieht.")
     werte = defaultdict(list)
     for zeile in open(PROTOKOLL):
         m = json.loads(zeile)
-        if 0.05 < m["sekunden"] < 3.0:
+        if 0.05 < m["sekunden"] < 3.0 and m["karte"] in alle() and alle()[m["karte"]].zauber:
             werte[m["karte"]].append(m["sekunden"])
             if m["karte"] in alle() and alle()[m["karte"]].zauber:
                 werte[f"{m['karte']}_{gruppe(m['entfernung'])}"].append(m["sekunden"])

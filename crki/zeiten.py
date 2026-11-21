@@ -20,6 +20,9 @@ def gruppe(meter):
 
 
 def bis_wirkung(karte, x=None, y=None):
+    k = alle().get(karte)
+    if not (k and k.zauber):
+        return EINGABE + EINSATZ
     if x is not None and f"{karte}_{gruppe(entfernung(x, y))}" in GEMESSEN:
         return EINGABE + GEMESSEN[f"{karte}_{gruppe(entfernung(x, y))}"]["median"]
     if karte in GEMESSEN:
