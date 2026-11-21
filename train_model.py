@@ -81,11 +81,15 @@ def arena_test():
         green_text = f"{g.map50:.2f} / {g.map:.2f}" if g else "-"
         print(f"{name:<8} | {green_text:<12} | {a.map50:.2f} / {a.map:.2f}")
         print(f"ARENA-TEST {name}: mAP50 {a.map50:.3f}, mAP50-95 {a.map:.3f}")
-    best = next(((a, g) for n, a, g in outcome if n == "best"), None)
+    candidates = [(n, a, g) for n, a, g in outcome if n in ("best", "last")]
+    pick = max(candidates, key=lambda c: c[1].map50, default=None)
+    best = (pick[1], pick[2]) if pick else None
+    if pick:
+        print(f"Better in the arena: {pick[0]}" + (" -> run: py export_model.py last" if pick[0] == "last" else ""))
     file = Path("data/model/model_history.json")
     history = json.loads(file.read_text()) if file.exists() else []
     if best and not any(abs(v["arena50"] - best[0].map50) < 1e-3 and abs(v["arena5095"] - best[0].map) < 1e-3 for v in history):
-        history.append({"name": model_name(len(history)), "date": time.strftime("%Y-%m-%d"), "arena50": round(best[0].map50, 3), "arena5095": round(best[0].map, 3), "green50": round(best[1].map50, 3) if best[1] else None, "green5095": round(best[1].map, 3) if best[1] else None, "val_set": "new"})
+        history.append({"name": model_name(len(history)), "date": time.strftime("%Y-%m-%d"), "arena50": round(best[0].map50, 3), "arena5095": round(best[0].map, 3), "green50": round(best[1].map50, 3) if best[1] else None, "green5095": round(best[1].map, 3) if best[1] else None, "val_set": "new", "weights": pick[0]})
         file.write_text(json.dumps(history, indent=1))
         print("Saved to the model history, see py stats.py")
     build_site()
