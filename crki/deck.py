@@ -3,35 +3,35 @@ from pathlib import Path
 
 TEST_DECK = ("Knight", "Archer", "Minions", "Arrows", "Fireball", "Giant", "Musketeer", "MiniPekka")
 HOG_26 = ("HogRider", "Musketeer", "Cannon", "IceGolemite", "IceSpirits", "Skeletons", "Log", "Fireball")
-MODELL_ORDNER = Path(__file__).resolve().parents[1] / "daten" / "modell"
-REPLAY_ORDNER = Path(__file__).resolve().parents[1] / "daten" / "replays"
+MODEL_DIR = Path(__file__).resolve().parents[1] / "data" / "model"
+REPLAY_DIR = Path(__file__).resolve().parents[1] / "data" / "replays"
 
 DECKS = {
     "hog26": {
-        "karten": ("hog-rider", "musketeer", "cannon", "ice-golem", "ice-spirit", "skeletons", "the-log", "fireball"),
+        "cards": ("hog-rider", "musketeer", "cannon", "ice-golem", "ice-spirit", "skeletons", "the-log", "fireball"),
         "wincon": ("hog-rider",),
-        "ziel_zauber": ("the-log", "fireball"),
-        "pflicht": (),
-        "min_gleich": 8,
-        "klassen": ("hog_rider", "musketeer", "cannon", "ice_golem", "ice_spirit", "skeleton", "the_log", "fireball", "knight", "minion"),
-        "zeitraum": (0, 1795206600000),
+        "target_spells": ("the-log", "fireball"),
+        "required": (),
+        "min_matching": 8,
+        "classes": ("hog_rider", "musketeer", "cannon", "ice_golem", "ice_spirit", "skeleton", "the_log", "fireball", "knight", "minion"),
+        "period": (0, 1795206600000),
     },
     "giant_gy": {
-        "karten": ("giant", "witch", "bowler", "graveyard", "giant-snowball", "guards", "tesla", "arrows"),
+        "cards": ("giant", "witch", "bowler", "graveyard", "giant-snowball", "guards", "tesla", "arrows"),
         "wincon": ("giant", "graveyard"),
-        "ziel_zauber": ("arrows", "giant-snowball"),
-        "pflicht": ("giant", "graveyard"),
-        "min_gleich": 6,
-        "klassen": ("giant", "witch", "bowler", "guard", "tesla", "skeleton", "giant_snowball", "arrows", "graveyard", "knight"),
-        "zeitraum": (1795206600000, 10 ** 14),
+        "target_spells": ("arrows", "giant-snowball"),
+        "required": ("giant", "graveyard"),
+        "min_matching": 6,
+        "classes": ("giant", "witch", "bowler", "guard", "tesla", "skeleton", "giant_snowball", "arrows", "graveyard", "knight"),
+        "period": (1795206600000, 10 ** 14),
     },
 }
 NAME = os.environ.get("CRKI_DECK", "giant_gy")
 DECK = DECKS[NAME]
-KARTEN = DECK["karten"]
+CARDS = DECK["cards"]
 
 
-def datei(art):
+def file(kind):
     if NAME == "hog26":
-        return {"gehirn": MODELL_ORDNER / "gehirn.pt", "vokabel": MODELL_ORDNER / "vokabel.json", "replays": REPLAY_ORDNER / "hog26.jsonl", "eigene": REPLAY_ORDNER / "eigene_hog26.jsonl", "bot": REPLAY_ORDNER / "bot_hog26.jsonl"}[art]
-    return {"gehirn": MODELL_ORDNER / f"gehirn_{NAME}.pt", "vokabel": MODELL_ORDNER / f"vokabel_{NAME}.json", "replays": REPLAY_ORDNER / f"{NAME}.jsonl", "eigene": REPLAY_ORDNER / f"eigene_{NAME}.jsonl", "bot": REPLAY_ORDNER / f"bot_{NAME}.jsonl"}[art]
+        return {"brain": MODEL_DIR / "brain.pt", "vocab": MODEL_DIR / "vocab.json", "replays": REPLAY_DIR / "hog26.jsonl", "own": REPLAY_DIR / "own_hog26.jsonl", "bot": REPLAY_DIR / "bot_hog26.jsonl"}[kind]
+    return {"brain": MODEL_DIR / f"brain_{NAME}.pt", "vocab": MODEL_DIR / f"vocab_{NAME}.json", "replays": REPLAY_DIR / f"{NAME}.jsonl", "own": REPLAY_DIR / f"own_{NAME}.jsonl", "bot": REPLAY_DIR / f"bot_{NAME}.jsonl"}[kind]

@@ -5,142 +5,142 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
-from crki.karten import alle
-from crki.deck import NAME, datei
-from crki.replay.merkmale import BREITE, DECK, HOEHE, VOKABEL, basis, merkmale
-from crki.replay.netz import KARTEN, ReplayGehirn
-from crki.sehen.kartennamen import zu_karte
+from crki.cards import all_cards
+from crki.deck import NAME, file
+from crki.replay.features import WIDTH, DECK, HEIGHT, VOCAB, basis, features
+from crki.replay.net import CARDS, ReplayBrain
+from crki.vision.card_names import to_card
 
-VERLAUF = datei("gehirn").with_name(f"verlauf_{NAME}.json")
-QUELLE = datei("replays")
-EIGENE = datei("eigene")
-BOT = datei("bot")
-GEWICHT_BOT = {True: 1.5, None: 0.6, False: 0.3}
-ZIEL = datei("gehirn")
-WARTEN = len(DECK)
-GEWICHT_GLEICH = {8: 1.0, 7: 0.8, 6: 0.5}
-GEWICHT_EIGENE = 2.0
+HISTORY = file("brain").with_name(f"history_{NAME}.json")
+SOURCE = file("replays")
+OWN = file("own")
+BOT = file("bot")
+WEIGHT_BOT = {True: 1.5, None: 0.6, False: 0.3}
+TARGET = file("brain")
+WAIT = len(DECK)
+WEIGHT_MATCH = {8: 1.0, 7: 0.8, 6: 0.5}
+WEIGHT_OWN = 2.0
 
 
-def normalisieren(spiel):
-    if spiel.get("normalisiert"):
-        return spiel["zuege"]
-    zuege = []
-    for z in spiel["zuege"]:
+def normalize(game):
+    if game.get("normalized"):
+        return game["moves"]
+    moves = []
+    for z in game["moves"]:
         if z["kind"] != "play_card" or z["grid_x"] is None:
             continue
-        eigen = z["side"] == spiel["seite"]
+        own = z["side"] == game["side"]
         gx, gy = z["grid_x"], z["grid_y"]
-        if spiel["seite"] == "team":
+        if game["side"] == "team":
             x, y = gx + 0.5, 31 - gy + 0.5
         else:
             x, y = 17 - gx + 0.5, gy + 0.5
-        zuege.append({"karte": basis(z["card_key"]), "seite": 0 if eigen else 1, "x": x, "y": y, "zeit": z["time_seconds"]})
-    return zuege
+        moves.append({"card": basis(z["card_key"]), "side": 0 if own else 1, "x": x, "y": y, "timestamp": z["time_seconds"]})
+    return moves
 
 
-def entscheidungen(zuege):
-    eigene = [z for z in zuege if z["seite"] == 0 and z["karte"] in DECK]
-    ergebnis = []
-    for z in eigene:
-        feld = min(int(z["y"]), HOEHE - 1) * BREITE + min(int(z["x"]), BREITE - 1)
-        ergebnis.append((z["zeit"] - 0.05, DECK.index(z["karte"]), feld))
-    ende = zuege[-1]["zeit"] if zuege else 0
+def decisions(moves):
+    own_units = [z for z in moves if z["side"] == 0 and z["card"] in DECK]
+    outcome = []
+    for z in own_units:
+        tile = min(int(z["y"]), HEIGHT - 1) * WIDTH + min(int(z["x"]), WIDTH - 1)
+        outcome.append((z["timestamp"] - 0.05, DECK.index(z["card"]), tile))
+    end = moves[-1]["timestamp"] if moves else 0
     t = 3.0
-    while t < ende:
-        if not any(t <= z["zeit"] < t + 1.0 for z in eigene):
-            ergebnis.append((t, WARTEN, 0))
+    while t < end:
+        if not any(t <= z["timestamp"] < t + 1.0 for z in own_units):
+            outcome.append((t, WAIT, 0))
         t += 1.5
-    return ergebnis
+    return outcome
 
 
-class Daten(Dataset):
-    def __init__(self, spiele, vokabel, kosten):
-        self.spiele, self.vokabel, self.kosten = spiele, vokabel, kosten
-        self.index = [(i, *e) for i, s in enumerate(spiele) for e in entscheidungen(s["zuege"])]
+class GameData(Dataset):
+    def __init__(self, games, vocab, cost):
+        self.games, self.vocab, self.cost = games, vocab, cost
+        self.index = [(i, *e) for i, s in enumerate(games) for e in decisions(s["moves"])]
 
     def __len__(self):
         return len(self.index)
 
     def __getitem__(self, n):
-        i, t, wahl, feld = self.index[n]
-        s = self.spiele[i]
-        karten, ereignisse, allgemein = merkmale(s["zuege"], t, self.vokabel, self.kosten)
-        return karten, ereignisse, allgemein, wahl, feld, (1.0 if s["sieg"] else 0.4) * s["gewicht"]
+        i, t, pick, tile = self.index[n]
+        s = self.games[i]
+        cards, events, general = features(s["moves"], t, self.vocab, self.cost)
+        return cards, events, general, pick, tile, (1.0 if s["win"] else 0.4) * s["weight"]
 
 
 def main():
-    spiele = []
-    for quelle, art in ((QUELLE, "replay"), (EIGENE, "eigen"), (BOT, "bot")):
-        if not quelle.exists():
+    games = []
+    for source, kind in ((SOURCE, "replay"), (OWN, "own"), (BOT, "bot")):
+        if not source.exists():
             continue
-        with open(quelle) as d:
-            for zeile in d:
-                s = json.loads(zeile)
-                zuege = normalisieren(s)
-                if len(zuege) > 10:
-                    gewicht = GEWICHT_EIGENE if art == "eigen" else GEWICHT_BOT[s["sieg"]] if art == "bot" else GEWICHT_GLEICH.get(s.get("gleich", 8), 0.5)
-                    spiele.append({"zuege": zuege, "sieg": bool(s["sieg"]) or art == "bot", "gewicht": gewicht})
-    print(f"davon {sum(1 for _ in open(BOT)) if BOT.exists() else 0} Spiele vom Bot selbst")
-    print(f"Deck {NAME}: {sum(s['gewicht'] == GEWICHT_EIGENE for s in spiele)} eigene Spiele")
-    namen = sorted({z["karte"] for s in spiele for z in s["zuege"]})
-    vokabel = {n: i + 2 for i, n in enumerate(namen)}
-    VOKABEL.parent.mkdir(parents=True, exist_ok=True)
-    VOKABEL.write_text(json.dumps(vokabel))
-    kosten = {}
-    for n in namen:
-        rf, _ = zu_karte(n)
-        if rf in alle():
-            kosten[n] = alle()[rf].kosten
-    random.Random(0).shuffle(spiele)
-    test = len(spiele) // 10
-    lern, pruef = Daten(spiele[test:], vokabel, kosten), Daten(spiele[:test], vokabel, kosten)
-    print(f"{len(spiele)} Spiele, {len(lern)} Lernbeispiele, {len(pruef)} Testbeispiele")
+        with open(source) as d:
+            for line in d:
+                s = json.loads(line)
+                moves = normalize(s)
+                if len(moves) > 10:
+                    weight = WEIGHT_OWN if kind == "own" else WEIGHT_BOT[s["win"]] if kind == "bot" else WEIGHT_MATCH.get(s.get("matching", 8), 0.5)
+                    games.append({"moves": moves, "win": bool(s["win"]) or kind == "bot", "weight": weight})
+    print(f"of which {sum(1 for _ in open(BOT)) if BOT.exists() else 0} games by the bot itself")
+    print(f"Deck {NAME}: {sum(s['weight'] == WEIGHT_OWN for s in games)} own games")
+    names = sorted({z["card"] for s in games for z in s["moves"]})
+    vocab = {n: i + 2 for i, n in enumerate(names)}
+    VOCAB.parent.mkdir(parents=True, exist_ok=True)
+    VOCAB.write_text(json.dumps(vocab))
+    cost = {}
+    for n in names:
+        rf, _ = to_card(n)
+        if rf in all_cards():
+            cost[n] = all_cards()[rf].cost
+    random.Random(0).shuffle(games)
+    test = len(games) // 10
+    train_set, val_set = GameData(games[test:], vocab, cost), GameData(games[:test], vocab, cost)
+    print(f"{len(games)} games, {len(train_set)} training samples, {len(val_set)} test samples")
     gpu = "cuda" if torch.cuda.is_available() else "cpu"
-    netz = ReplayGehirn(len(vokabel) + 2).to(gpu)
-    opt = torch.optim.AdamW(netz.parameters(), lr=3e-4, weight_decay=0.01)
-    lern_lader = DataLoader(lern, batch_size=512, shuffle=True, num_workers=6, persistent_workers=True)
-    pruef_lader = DataLoader(pruef, batch_size=1024, num_workers=4)
-    bestes, beste_werte = 0.0, (0.0, 0.0)
-    for runde in range(12):
-        netz.train()
-        for schritt, (k, e, a, w, f, g) in enumerate(lern_lader):
+    net = ReplayBrain(len(vocab) + 2).to(gpu)
+    opt = torch.optim.AdamW(net.parameters(), lr=3e-4, weight_decay=0.01)
+    train_loader = DataLoader(train_set, batch_size=512, shuffle=True, num_workers=6, persistent_workers=True)
+    val_loader = DataLoader(val_set, batch_size=1024, num_workers=4)
+    best_item, top_values = 0.0, (0.0, 0.0)
+    for game_round in range(12):
+        net.train()
+        for step_i, (k, e, a, w, f, g) in enumerate(train_loader):
             k, e, a, w, f, g = k.to(gpu), e.to(gpu), a.to(gpu), w.to(gpu), f.to(gpu), g.to(gpu).float()
-            wahl, ort = netz(k, e, a, w)
-            verlust = (torch.nn.functional.cross_entropy(wahl, w, reduction="none") * g).mean()
-            gelegt = w != len(DECK)
-            if gelegt.any():
-                verlust = verlust + (torch.nn.functional.cross_entropy(ort[gelegt], f[gelegt], reduction="none") * g[gelegt]).mean()
+            pick, pos = net(k, e, a, w)
+            loss = (torch.nn.functional.cross_entropy(pick, w, reduction="none") * g).mean()
+            placed = w != len(DECK)
+            if placed.any():
+                loss = loss + (torch.nn.functional.cross_entropy(pos[placed], f[placed], reduction="none") * g[placed]).mean()
             opt.zero_grad()
-            verlust.backward()
+            loss.backward()
             opt.step()
-            if schritt % 500 == 0:
-                print(f"  Runde {runde + 1}, Schritt {schritt}/{len(lern_lader)}, Fehler {verlust.item():.3f}")
-        netz.eval()
-        richtig_karte = richtig_ort = anzahl_karte = anzahl_ort = 0
+            if step_i % 500 == 0:
+                print(f"  Epoch {game_round + 1}, step {step_i}/{len(train_loader)}, loss {loss.item():.3f}")
+        net.eval()
+        correct_card = correct_pos = card_count = pos_count = 0
         with torch.no_grad():
-            for k, e, a, w, f, g in pruef_lader:
+            for k, e, a, w, f, g in val_loader:
                 k, e, a, w, f = k.to(gpu), e.to(gpu), a.to(gpu), w.to(gpu), f.to(gpu)
-                wahl, ort = netz(k, e, a, w)
-                gelegt = w != len(DECK)
-                karten_wahl = wahl[:, :len(DECK)].masked_fill(a[:, 6:14] == 0, -1e9)
-                richtig_karte += (karten_wahl.argmax(1)[gelegt] == w[gelegt]).sum().item()
-                anzahl_karte += gelegt.sum().item()
-                fx, fy = f % BREITE, f // BREITE
-                o = ort.argmax(1)
-                nah = ((o % BREITE - fx).abs() <= 1) & ((o // BREITE - fy).abs() <= 1)
-                richtig_ort += nah[gelegt].sum().item()
-                anzahl_ort += gelegt.sum().item()
-        karte, ort_q = richtig_karte / max(anzahl_karte, 1), richtig_ort / max(anzahl_ort, 1)
-        print(f"Runde {runde + 1}: richtige Karte {karte:.0%}, Ort auf 1 Feld genau {ort_q:.0%}")
-        if karte + ort_q > bestes:
-            bestes, beste_werte = karte + ort_q, (karte, ort_q)
-            torch.save({"netz": netz.state_dict(), "vokabel": len(vokabel) + 2}, ZIEL)
-            print("  gespeichert")
+                pick, pos = net(k, e, a, w)
+                placed = w != len(DECK)
+                card_choice = pick[:, :len(DECK)].masked_fill(a[:, 6:14] == 0, -1e9)
+                correct_card += (card_choice.argmax(1)[placed] == w[placed]).sum().item()
+                card_count += placed.sum().item()
+                fx, fy = f % WIDTH, f // WIDTH
+                o = pos.argmax(1)
+                close = ((o % WIDTH - fx).abs() <= 1) & ((o // WIDTH - fy).abs() <= 1)
+                correct_pos += close[placed].sum().item()
+                pos_count += placed.sum().item()
+        card, pos_q = correct_card / max(card_count, 1), correct_pos / max(pos_count, 1)
+        print(f"Epoch {game_round + 1}: correct card {card:.0%}, position within 1 tile {pos_q:.0%}")
+        if card + pos_q > best_item:
+            best_item, top_values = card + pos_q, (card, pos_q)
+            torch.save({"net": net.state_dict(), "vocab": len(vocab) + 2}, TARGET)
+            print("  saved")
 
-    verlauf = json.loads(VERLAUF.read_text()) if VERLAUF.exists() else []
-    verlauf.append({"zeit": time.time(), "spiele": len(spiele), "bot": sum(1 for _ in open(BOT)) if BOT.exists() else 0, "karte": beste_werte[0], "ort": beste_werte[1]})
-    VERLAUF.write_text(json.dumps(verlauf))
+    history = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
+    history.append({"timestamp": time.time(), "games": len(games), "bot": sum(1 for _ in open(BOT)) if BOT.exists() else 0, "card": top_values[0], "pos": top_values[1]})
+    HISTORY.write_text(json.dumps(history))
 
 if __name__ == "__main__":
     main()

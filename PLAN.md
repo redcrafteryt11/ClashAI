@@ -1,85 +1,85 @@
 # ClashRoyaleKI – Plan
 
-Ein Bot, der Clash Royale im Emulator selbst spielt. Er schaut auf den Bildschirm, entscheidet, welche Karte wohin kommt, und tippt sie aufs Feld. Gespielt wird Hog 2.6, weil es dafür schon ein trainiertes Modell gibt.
+A bot that plays Clash Royale in an emulator by itself. It looks at the screen, decides which card goes where, and taps it onto the field. The deck is Hog 2.6, because a trained model already exists for it.
 
-Getestet wird nur im Trainingslager oder in Freundschaftskämpfen mit einem Zweitaccount. Auf dem Ladder gibt es Banns.
+Testing happens only in Training Camp or friendly battles with a second account. Ladder play gets banned.
 
-## Ordner
+## Folders
 
 ```
 ClashRoyaleKI/
-├── vorlagen/              die drei geklonten Repos, nur zum Nachschauen, nie direkt ändern
-│   ├── py-clash-bot/      Emulator steuern, Menüs, Kampf starten
-│   ├── CRBot-public/      Karten- und Truppenerkennung
-│   └── RoyaleFish/        trainiertes Gehirn (Hog 2.6 Modell)
-├── crki/                  unser eigener Code
-│   ├── emulator/          ADB-Verbindung, Screenshot, Tippen und Ziehen
-│   ├── menue/             Kampf starten, "Nochmal spielen", Belohnungen wegklicken
-│   ├── sehen/             Handkarten, Elixier, Truppen auf dem Feld, Turm-HP
-│   ├── zustand/           alles Gesehene als ein Spielzustand, Gegner-Kartenrotation merken
-│   ├── gehirn/            entscheidet den nächsten Zug
-│   │   ├── regeln.py      Stufe 1: feste Regeln
-│   │   └── royalefish.py  Stufe 2: Adapter für das RoyaleFish-Modell
-│   └── main.py            die Hauptschleife: sehen, denken, handeln
-├── daten/
-│   ├── screenshots/       Rohbilder aus echten Kämpfen
-│   └── labels/            markierte Truppen fürs Training der Erkennung
-└── modelle/               eigene Erkennungsmodelle (YOLO)
+├── references/            the three cloned repos, for reading only, never change them
+│   ├── py-clash-bot/      emulator control, menus, starting battles
+│   ├── CRBot-public/      card and troop detection
+│   └── RoyaleFish/        trained brain (Hog 2.6 model)
+├── crki/                  our own code
+│   ├── emulator/          ADB connection, screenshot, tap and drag
+│   ├── menu/              start battle, "play again", click away rewards
+│   ├── vision/            hand cards, elixir, troops on the field, tower HP
+│   ├── world/             everything seen as one game state, track enemy card rotation
+│   ├── brain/             decides the next move
+│   │   ├── rules.py       stage 1: fixed rules
+│   │   └── royalefish.py  stage 2: adapter for the RoyaleFish model
+│   └── main.py            the main loop: see, think, act
+├── data/
+│   ├── screenshots/       raw images from real battles
+│   └── labels/            labeled troops for training the detection
+└── models/                own detection models (YOLO)
 ```
 
-## Woher welches Stück kommt
+## Where each piece comes from
 
-**py-clash-bot** liefert das Bedienen. Interessant sind `pyclashbot/emulators/` (Verbindung zu BlueStacks, MEmu, ADB), `pyclashbot/bot/nav.py` und `fight.py` (Menüs, Kampf starten, Kampf beenden) und `coords.py` (wo was auf dem Bildschirm liegt). Das Kampfverhalten selbst ist dort simpel, das ersetzen wir komplett. Lizenz ist nicht-kommerziell: privat okay, verkaufen nicht.
+**py-clash-bot** provides the controls. Interesting parts are `pyclashbot/emulators/` (connection to BlueStacks, MEmu, ADB), `pyclashbot/bot/nav.py` and `fight.py` (menus, starting and ending battles) and `coords.py` (where things are on screen). Its battle behavior is simple, we replace it completely. The license is non-commercial: private use is fine, selling is not.
 
-**CRBot-public** zeigt, wie man Truppen und Karten erkennt und daraus einen Zustand baut (`env.py`). Die Erkennung läuft dort über Roboflow mit API-Key. Wir bauen das lokal mit YOLO (Ultralytics) nach, dann braucht man keinen Account und es ist schneller.
+**CRBot-public** shows how to detect troops and cards and build a state from them (`env.py`). Its detection runs through Roboflow with an API key. We rebuild it locally with YOLO (Ultralytics), so no account is needed and it is faster.
 
-**RoyaleFish** ist das Gehirn. Die Modelle in `models/` haben in einer Simulation sehr viele Spiele gespielt und gegen echte menschliche Angriffe verteidigen gelernt. Das Modell bekommt seine Infos normalerweise direkt aus der Simulation, also ganz genau: jede Truppe mit Position und Leben. Wir müssen ihm dieselben Infos aus Screenshots liefern. Das ist die schwerste Stelle im ganzen Projekt.
+**RoyaleFish** is the brain. The models in `models/` played a huge number of games in a simulation and learned to defend against real human attacks. The model normally gets its information straight from the simulation, so it is exact: every troop with position and health. We have to give it the same information from screenshots. That is the hardest part of the whole project.
 
-Die Simulation von RoyaleFish (die "Engine") nutzen wir nicht, weil sie eine Privatserver-APK braucht. Trainiert wird stattdessen mit Replays (Stufe 7).
+We do not use the RoyaleFish simulation (the "engine"), because it needs a private server APK. Training uses replays instead (stage 7).
 
-## Stufen
+## Stages
 
-### Stufe 1: Fundament
-Emulator verbinden, Screenshots holen, an eine Stelle tippen, eine Karte aufs Feld ziehen. Ein Kampf im Trainingslager wird automatisch gestartet und am Ende weggeklickt.
-Fertig, wenn: der Bot zehn Kämpfe hintereinander startet und beendet, ohne hängen zu bleiben.
+### Stage 1: Foundation
+Connect to the emulator, grab screenshots, tap a spot, drag a card onto the field. A Training Camp battle starts automatically and gets clicked away at the end.
+Done when: the bot starts and finishes ten battles in a row without getting stuck.
 
-### Stufe 2: Sehen (einfach)
-Die vier Handkarten und die nächste Karte erkennen. Das geht mit einfachem Bildvergleich, weil die Kartenbilder immer gleich aussehen. Dazu den Elixierbalken auslesen und die Turm-HP.
-Fertig, wenn: die Anzeige im Terminal immer mit dem Spiel übereinstimmt.
+### Stage 2: Vision (simple)
+Detect the four hand cards and the next card. Simple image matching works, because card images always look the same. Also read the elixir bar and the tower HP.
+Done when: the terminal output always matches the game.
 
-### Gegner lesen (Code steht schon)
-`crki/zustand/gegner.py` zählt das Elixier vom Gegner mit, merkt sich seine Kartenreihenfolge und weiß nach acht verschiedenen Karten sein ganzes Deck, seine Hand und welche Karte als Nächstes kommt. Evos werden pro Karte mitgezählt. `crki/gehirn/push.py` entscheidet daraus, ob sich ein Push lohnt. Damit das live läuft, muss die Erkennung melden, welche Karte der Gegner gerade gespielt hat (Stufe 4).
+### Reading the enemy (code exists)
+`crki/world/enemy.py` counts the enemy's elixir, remembers the order of their cards and, after eight different cards, knows their whole deck, their hand and which card comes next. Evos are counted per card. `crki/brain/push.py` uses this to decide whether a push is worth it. For this to run live, detection has to report which card the enemy just played (stage 4).
 
-### Stufe 3: Regel-Gehirn
-Feste Regeln für Hog 2.6. Beispiele: Kommt ein Hog oder Riese, Kanone in die Mitte. Bei vollem Elixier Hog an die Brücke. Feuerball auf Hexe plus Musketier. Damit spielt der Bot schon echte Kämpfe gegen die Trainings-KI.
-Fertig, wenn: er die Trainings-KI regelmäßig schlägt.
+### Stage 3: Rule brain
+Fixed rules for Hog 2.6. Examples: if a Hog or Giant comes, Cannon in the middle. With full elixir, Hog at the bridge. Fireball on Witch plus Musketeer. With this the bot already plays real battles against the training AI.
+Done when: it beats the training AI regularly.
 
-### Stufe 4: Sehen (Truppen)
-Gegnerische und eigene Truppen auf dem Feld erkennen, mit Position. Dafür eigene Screenshots sammeln, mit einem Tool wie Label Studio oder Roboflow markieren und ein YOLO-Modell trainieren. Erst nur die Karten, die oft vorkommen.
-Fertig, wenn: die erkannten Truppen live im Bild eingezeichnet werden und meistens stimmen.
+### Stage 4: Vision (troops)
+Detect enemy and own troops on the field, with position. Collect own screenshots, label them with a tool like Label Studio or Roboflow and train a YOLO model. Start with the cards that show up most.
+Done when: detected troops are drawn live into the image and are mostly right.
 
-### Stufe 5: RoyaleFish anbinden
-Herausfinden, welches Format das Modell als Eingabe erwartet. Dafür braucht man das V4-Framework von FirstLight CR, das in `RoyaleFish/NOTICE` steht. Dann einen Adapter schreiben, der unseren Zustand in dieses Format übersetzt, und die Ausgabe des Modells (Karte plus Feld) in einen Tipp auf dem Bildschirm.
-Rechnen muss man damit, dass das Modell im echten Spiel schwächer spielt als in der Simulation, weil unsere Erkennung nie so genau ist.
-Fertig, wenn: das Modell ganze Kämpfe spielt und besser ist als das Regel-Gehirn.
+### Stage 5: Connect RoyaleFish
+Find out which input format the model expects. This needs the V4 framework from FirstLight CR, which is mentioned in `RoyaleFish/NOTICE`. Then write an adapter that translates our state into that format, and turns the model output (card plus tile) into a tap on screen.
+Expect the model to play weaker in the real game than in the simulation, because our detection is never that exact.
+Done when: the model plays whole battles and beats the rule brain.
 
-### Stufe 6: Selbst weiterlernen
-Eigene Kämpfe aufnehmen und das Modell damit nachtrainieren, damit es sich an die Ungenauigkeit der Erkennung gewöhnt.
+### Stage 6: Keep learning
+Record own battles and fine-tune the model on them, so it gets used to the inaccuracy of the detection.
 
-### Stufe 7: Training mit Replays
-Das Modell mit echten Spielen weitertrainieren, ganz ohne Engine:
-- Replay-Datensatz von FirstLight CR (Hugging Face, `VanguardX101/IL_Replay`), daraus nur starke Hog-2.6-Spiele nehmen
-- Eigene Kämpfe aus dem Emulator aufnehmen (Bild plus Zug), damit das Modell lernt, mit unserer Erkennung zu spielen
-- `vorlagen/FirstLight_CR/docs/policy_service.md` zeigt, wie man dem Modell Situationen schickt und Züge zurückbekommt
+### Stage 7: Training with replays
+Keep training the model with real games, without any engine:
+- Replay dataset from FirstLight CR (Hugging Face, `VanguardX101/IL_Replay`), only strong Hog 2.6 games
+- Record own battles from the emulator (image plus move), so the model learns to play with our detection
+- `references/FirstLight_CR/docs/policy_service.md` shows how to send situations to the model and get moves back
 
-Die Engine von FirstLight CR und RoyaleFish lassen wir weg, weil sie aus der Null's-Royale-APK (Privatserver) gebaut wird.
+We leave out the FirstLight CR and RoyaleFish engines, because they are built from the Null's Royale APK (private server).
 
-## Werkzeuge
+## Tools
 
-Python 3.12, OpenCV, Ultralytics (YOLO), PyTorch mit CUDA.
-Emulator: Google Play Games **Developer Emulator**. Nur der hat ADB dabei (`localhost:6520`). Das normale Google Play Games für Spieler lässt sich nicht fernsteuern.
+Python 3.12, OpenCV, Ultralytics (YOLO), PyTorch with CUDA.
+Emulator: Google Play Games **Developer Emulator**. Only that one ships with ADB (`localhost:6520`). The normal Google Play Games for players cannot be remote controlled.
 
-## Offene Fragen
+## Open questions
 
-- Reicht die Grafikkarte im PC, um Erkennung und Modell gleichzeitig flüssig laufen zu lassen?
-- Was genau erwartet das RoyaleFish-Modell als Eingabe? (in Stufe 5 klären)
+- Is the PC's GPU strong enough to run detection and the model smoothly at the same time?
+- What exactly does the RoyaleFish model expect as input? (settle in stage 5)

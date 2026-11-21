@@ -13,24 +13,24 @@ REG_KEYS = (
 PACKAGE = "com.supercell.clashroyale"
 
 
-PFADE = (
+PATHS = (
     r"C:\Program Files\Google\Play Games Developer Emulator",
     r"C:\Program Files\Google\Play Games",
 )
 
 
-def _basen():
+def _bases():
     for key in REG_KEYS:
         try:
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as k:
                 yield winreg.QueryValueEx(k, "InstallLocation")[0]
         except FileNotFoundError:
             pass
-    yield from PFADE
+    yield from PATHS
 
 
 def find_adb():
-    for base in _basen():
+    for base in _bases():
         adb = os.path.join(base, "current", "emulator", "adb.exe")
         if os.path.isfile(adb):
             return adb
@@ -38,8 +38,8 @@ def find_adb():
     if adb:
         return adb
     raise FileNotFoundError(
-        "Kein adb.exe gefunden. Installiere den Google Play Games Developer Emulator, "
-        "das normale Google Play Games bringt kein ADB mit."
+        "No adb.exe found. Install the Google Play Games Developer Emulator, "
+        "the normal Google Play Games has no ADB."
     )
 
 
@@ -52,41 +52,41 @@ class Emulator:
         try:
             return subprocess.run([self.adb_path, *args], capture_output=True, text=not binary, timeout=timeout, check=False)
         except subprocess.TimeoutExpired:
-            return subprocess.CompletedProcess(args, -1, b"" if binary else "", "Zeitüberschreitung")
+            return subprocess.CompletedProcess(args, -1, b"" if binary else "", "timeout")
 
     def _run(self, *args, binary=False, timeout=10):
         return self._adb("-s", self.serial, *args, binary=binary, timeout=timeout)
 
     def status(self):
-        for zeile in self._adb("devices").stdout.splitlines():
-            teile = zeile.split()
-            if len(teile) >= 2 and teile[0] == self.serial:
-                return teile[1]
-        return "nicht gelistet"
+        for line in self._adb("devices").stdout.splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0] == self.serial:
+                return parts[1]
+        return "not listed"
 
-    def connect(self, versuche=10):
+    def connect(self, attempts=10):
         self._adb("start-server", timeout=30)
-        for i in range(versuche):
+        for i in range(attempts):
             r = self._adb("connect", self.serial)
             status = self.status()
-            print(f"Versuch {i + 1}: {(r.stdout or r.stderr).strip()} | Status: {status}")
+            print(f"Attempt {i + 1}: {(r.stdout or r.stderr).strip()} | Status: {status}")
             if status == "device":
                 return
             if status == "offline":
                 self._adb("disconnect", self.serial)
             time.sleep(2)
-        raise TimeoutError(f"Keine ADB-Verbindung zu {self.serial}\n{self._adb('devices').stdout}")
+        raise TimeoutError(f"No ADB connection to {self.serial}\n{self._adb('devices').stdout}")
 
     def screenshot(self):
         out = self._run("exec-out", "screencap", "-p", binary=True).stdout
         img = cv2.imdecode(np.frombuffer(out, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
-            raise RuntimeError("Screenshot fehlgeschlagen")
+            raise RuntimeError("Screenshot failed")
         return img
 
-    def spielbereich(self, img):
-        spalten = np.where(img.max(axis=(0, 2)) > 20)[0]
-        return int(spalten[0]), int(spalten[-1]) + 1
+    def play_area(self, img):
+        cols = np.where(img.max(axis=(0, 2)) > 20)[0]
+        return int(cols[0]), int(cols[-1]) + 1
 
     def tap(self, x, y):
         self._run("shell", "input", "tap", str(x), str(y))
