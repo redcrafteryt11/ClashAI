@@ -180,10 +180,10 @@ def main():
     print(f"{len(offen)} Bilder offen, {len(fertig)} schon geprüft")
     print("Box ziehen = neu (in einer Box: Strg halten), Box ziehen = verschieben, Ecke ziehen = Größe")
     print("1-0 = Deck-Klasse, T = Suche im Fenster (leer: Gegner dieses Spiels), Rechtsklick = löschen")
-    print("Leertaste = ok, X = wegwerfen, Z = rückgängig, Q = beenden")
+    print("Leertaste = ok, X = wegwerfen, Z = rückgängig, B = Boxen vom Bild davor an/aus, Q = beenden")
     vorschlag = Vorschlag()
     cv2.namedWindow(FENSTER)
-    z = {"maus": (0, 0), "modus": None, "neu": None, "suche": None}
+    z = {"maus": (0, 0), "modus": None, "neu": None, "suche": None, "uebernehmen": "--ohne-vorher" not in sys.argv}
     letzte, vorher, vorher_name, vorher_bild, spiel = None, None, None, None, Counter()
     start, geschafft = time.time(), 0
 
@@ -196,7 +196,7 @@ def main():
         nah = vorher_name and name.isdigit() and vorher_name.isdigit()
         if not (nah and int(name) - int(vorher_name) < SPIEL_LUECKE):
             spiel = Counter()
-        boxen = vorbereiten(name, vorschlag, bild, vorher if nah and int(name) - int(vorher_name) < UEBERNEHMEN else None, vorher_bild)
+        boxen = vorbereiten(name, vorschlag, bild, vorher if z["uebernehmen"] and nah and int(name) - int(vorher_name) < UEBERNEHMEN else None, vorher_bild)
         verlauf = []
         z.update(modus=None, neu=None, suche=None)
 
@@ -310,6 +310,12 @@ def main():
                     setzen(schnell[nummer])
             elif taste in (ord("t"), 9):
                 z["suche"] = ""
+            elif taste == ord("b"):
+                z["uebernehmen"] = not z["uebernehmen"]
+                if not z["uebernehmen"]:
+                    verlauf.append([list(x) for x in boxen])
+                    boxen[:] = [b for b in boxen if b[5] >= 0]
+                print("Boxen vom Bild davor:", "an" if z["uebernehmen"] else "aus")
             elif taste == ord("z") and verlauf:
                 boxen[:] = verlauf.pop()
             elif taste == ord(" ") and not z["neu"]:
