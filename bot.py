@@ -1,4 +1,5 @@
 import ctypes
+from collections import Counter
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -52,6 +53,7 @@ MAX_ALTER = 0.15
 MAX_ALTER_AKTION = 0.4
 FENSTER = "ClashRoyaleKI Bot"
 ZUEGE = "daten/debug/zuege"
+NACHWUCHS = {"Skeletons", "Goblins", "SpearGoblins", "Bats", "FireSpirits", "Barbarians", "AngryBarbarians"}
 
 
 def bereich(roh, alt):
@@ -180,6 +182,7 @@ def main():
                         continue
                     handerkennung.neues_spiel()
                     z["turm_weg"], z["turm_leer"] = [False, False], [0.0, 0.0]
+                    z["gegner_karten"] = Counter()
                     if replay:
                         z["auswerten"] = (list(replay.zuege), time.time())
                         replay.neues_spiel()
@@ -205,6 +208,10 @@ def main():
             sammler.speichern(bild, roh_erkannt)
             z["bilder"] = sammler.anzahl
             erkannt = [t for t in spur.zuordnen(roh_erkannt) if not falsch(t[0])]
+            gk = z.setdefault("gegner_karten", Counter())
+            if sum(gk.values()) >= 12 and len(gk) > 8:
+                deck = {n for n, _ in gk.most_common(8)} | NACHWUCHS
+                erkannt = [t for t in erkannt if t[0].eigen or t[0].zauber or t[0].name in deck or t[2] >= 0.9]
             einheiten = [e for e, _, _ in erkannt]
             roh_einheiten = einheiten
             stabil = gspur.update(einheiten, [c for _, _, c in erkannt])
@@ -219,6 +226,7 @@ def main():
             einheiten = [e for e in einheiten if e.eigen or e.zauber] + [s.einheit for s in stabil]
             for name, gx, gy in beob.update(erkannt):
                 print(lesbar(f"         Gegner spielt {name}, hat jetzt ~{z['gegner'].elixier:.1f} Elixier"))
+                gk[name] += 1
                 if replay:
                     replay.merken(name, gx, gy, spielzeit, False)
             elix = elixier(bild)
