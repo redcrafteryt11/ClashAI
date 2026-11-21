@@ -8,6 +8,7 @@ from crki.deck import DECK as DECK_INFO, datei
 from crki.replay.merkmale import BREITE, DECK, KOSTEN, merkmale, vokabel_laden
 from crki.replay.netz import ReplayGehirn
 from crki.sehen.kartennamen import lesbar, zu_karte
+from crki.zeiten import bis_wirkung
 
 MODELL = datei("gehirn")
 WINCON = set(DECK_INFO["wincon"])
@@ -16,7 +17,6 @@ SPIELEN_AB = 0.4
 VOLL = 8.5
 
 
-FLUGZEIT = {"arrows": 1.2, "giant-snowball": 0.8, "fireball": 1.0, "the-log": 0.6}
 
 
 def _gegner(lage, vorhalt=0.0):
@@ -25,7 +25,7 @@ def _gegner(lage, vorhalt=0.0):
 
 
 def ziel(karte, lage):
-    feinde = _gegner(lage, FLUGZEIT.get(karte, 0.0))
+    feinde = _gegner(lage, bis_wirkung(zu_karte(karte)[0]))
     if karte == "the-log":
         boden = [e for e in feinde if not e.luft and e.y >= 12]
         if not boden:
@@ -72,6 +72,7 @@ class ReplayEntscheider:
         self.neues_spiel()
 
     def neues_spiel(self):
+        self.merker = None
         self.zuege = []
         self.letzte_info = 0
 
@@ -81,6 +82,14 @@ class ReplayEntscheider:
             self.zuege.append({"karte": schluessel, "seite": 0 if eigen else 1, "x": x, "y": y, "zeit": zeit})
 
     def entscheide(self, lage, zeit, angriff=True):
+        schluessel = (len(self.zuege), tuple(sorted(lage.hand)), int(lage.elixier * 2), angriff, len([e for e in lage.einheiten if not e.eigen]))
+        if self.merker and self.merker[0] == schluessel and time.time() - self.merker[1] < 0.25:
+            return self.merker[2]
+        zug = self._entscheide(lage, zeit, angriff)
+        self.merker = (schluessel, time.time(), zug)
+        return zug
+
+    def _entscheide(self, lage, zeit, angriff=True):
         spielbar = {self.zu_schluessel.get(n) for n in lage.hand}
         hand = [1.0 if k in spielbar else 0.0 for k in DECK]
         karten, ereignisse, allgemein = merkmale(self.zuege, zeit, self.vokabel, self.kosten, hand, lage.elixier, lage.gegner.elixier)

@@ -89,7 +89,9 @@ def verteidigen(lage):
     if k.gebaeude:
         return _zug(k, MITTE_X - 0.5 if bedrohung.x < MITTE_X else MITTE_X + 0.5, 22.0, f"{k.name} in die Mitte gegen {b.name}")
     if k.fern:
-        return _zug(k, _seite(bedrohung.x) + (2 if bedrohung.x < MITTE_X else -2), 26.5, f"{k.name} schießt hinter dem Turm auf {b.name}")
+        x = MITTE_X - 1.5 if bedrohung.x < MITTE_X else MITTE_X + 1.5
+        y = min(max(bedrohung.y + k.reichweite - 1.0, 20.0), 24.0)
+        return _zug(k, x, y, f"{k.name} schießt aus der Mitte auf {b.name}")
     x = bedrohung.x + (MITTE_X - bedrohung.x) * 0.4
     return _zug(k, x, max(bedrohung.y + 2.5, 18.5), f"{k.name} gegen {b.name}")
 

@@ -1,4 +1,5 @@
 import io
+import sys
 import tarfile
 from pathlib import Path
 from trainieren import TRAIN, aufteilen
@@ -31,6 +32,8 @@ def main():
         text(z, "train.txt", "\n".join(listen["train"]))
         text(z, "val.txt", "\n".join(listen["val"]))
         text(z, "daten.yaml", yaml)
+        if "--klein" in sys.argv:
+            text(z, "klein.txt", "yolo11n")
         z.add(START, "start.pt")
         for i, (name, bild) in enumerate(dateien.items()):
             z.add(bild, f"images/{name}")

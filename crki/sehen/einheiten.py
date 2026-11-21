@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import cv2
 import numpy as np
@@ -9,6 +10,8 @@ from crki.sehen.klassen_neu import NAMEN, ROH_INFO
 
 MODELLE = Path(__file__).resolve().parents[2] / "vorlagen" / "ClashRoyaleBuildABot" / "clashroyalebuildabot" / "models"
 EIGENES = Path(__file__).resolve().parents[2] / "daten" / "modell" / "einheiten.onnx"
+SEITE_BATCH = Path(__file__).resolve().parents[2] / "daten" / "modell" / "side_batch.onnx"
+REIHENFOLGE = ("TensorrtExecutionProvider", "CUDAExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider")
 BREITE, HOEHE = 608, 1080
 Y_START, Y_ENDE = 0.05, 0.80
 MIN_SICHER = 0.35
@@ -20,8 +23,10 @@ def _im_turm(x, y):
     return any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in TURM_ZONEN)
 
 
-def _sitzung(pfad):
-    anbieter = [p for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider") if p in ort.get_available_providers()]
+def _sitzung(pfad, nur_cpu=False):
+    wunsch = os.environ.get("CRKI_PROVIDER")
+    reihe = (wunsch, "CPUExecutionProvider") if wunsch else REIHENFOLGE
+    anbieter = ["CPUExecutionProvider"] if nur_cpu else [p for p in reihe if p in ort.get_available_providers()]
     s = ort.InferenceSession(str(pfad), providers=anbieter)
     print(f"{Path(pfad).name} läuft auf: {s.get_providers()[0]}")
     return s, s.get_inputs()[0].name, s.get_outputs()[0].name
@@ -31,7 +36,8 @@ class EinheitenErkennung:
     def __init__(self, eigene_karten=()):
         self.eigenes = EIGENES.exists()
         self.netz, self.ein, self.aus = _sitzung(EIGENES if self.eigenes else MODELLE / "units_M_480x352.onnx")
-        self.seite, self.seite_ein, self.seite_aus = _sitzung(MODELLE / "side.onnx")
+        self.seite, self.seite_ein, self.seite_aus = _sitzung(SEITE_BATCH if SEITE_BATCH.exists() else MODELLE / "side.onnx", nur_cpu=True)
+        self.batch = SEITE_BATCH.exists()
         self.typ = np.float16 if "float16" in self.netz.get_inputs()[0].type else np.float32
         self.mh, self.mw = self.netz.get_inputs()[0].shape[2:]
         self.eigene = set(eigene_karten)
@@ -47,13 +53,26 @@ class EinheitenErkennung:
         x[oben:oben + nh, links:links + nw] = klein
         return (x.transpose(2, 0, 1)[None] / 255).astype(self.typ), f, links, oben
 
-    def _seite(self, rgb, box):
+    def _klein(self, rgb, box):
         x0, y0, x1, y1 = box
         ausschnitt = rgb[max(y0, 0):max(y1, y0 + 1), max(x0, 0):max(x1, x0 + 1)]
         if ausschnitt.size == 0:
-            return True
-        klein = cv2.resize(ausschnitt, (16, 16), interpolation=cv2.INTER_CUBIC).astype(np.float32)[None] / 255
-        return int(np.argmax(self.seite.run([self.seite_aus], {self.seite_ein: klein})[0][0])) == 1
+            return None
+        return cv2.resize(ausschnitt, (16, 16), interpolation=cv2.INTER_CUBIC).astype(np.float32) / 255
+
+    def _seiten(self, rgb, boxen):
+        kleine = [self._klein(rgb, b) for b in boxen]
+        da = [i for i, k in enumerate(kleine) if k is not None]
+        ergebnis = [True] * len(boxen)
+        if not da:
+            return ergebnis
+        if self.batch:
+            aus = self.seite.run([self.seite_aus], {self.seite_ein: np.stack([kleine[i] for i in da])})[0]
+        else:
+            aus = [self.seite.run([self.seite_aus], {self.seite_ein: kleine[i][None]})[0][0] for i in da]
+        for i, a in zip(da, aus):
+            ergebnis[i] = int(np.argmax(a)) == 1
+        return ergebnis
 
     def erkennen(self, bild):
         rgb = cv2.cvtColor(bild, cv2.COLOR_BGR2RGB)
@@ -62,7 +81,7 @@ class EinheitenErkennung:
         x, f, links, oben = self._vorbereiten(feld)
         pred = self.netz.run([self.aus], {self.ein: x})[0][0]
         pred = pred[pred[:, 4] > MIN_SICHER]
-        ergebnis = []
+        kandidaten = []
         for l, o, r, u, sicher, k in pred:
             box = (int((l - links) / f), int((o - oben) / f) + y0, int((r - links) / f), int((u - oben) / f) + y0)
             if self.eigenes:
@@ -73,6 +92,10 @@ class EinheitenErkennung:
             fx, fy = pixel_zu_feld((box[0] + box[2]) / 2, box[3])
             if roh in IGNORIEREN or (roh in ("cannon", "archer") and _im_turm(fx, fy)):
                 continue
-            gegner = (bool(self.eigene) and name not in self.eigene) or self._seite(rgb, box)
-            ergebnis.append((Einheit(name, fx, fy, luft, not gegner, roh), box, float(sicher)))
+            kandidaten.append((roh, name, luft, fx, fy, box, float(sicher)))
+        seiten = self._seiten(rgb, [c[5] for c in kandidaten])
+        ergebnis = []
+        for (roh, name, luft, fx, fy, box, sicher), gegner_seite in zip(kandidaten, seiten):
+            gegner = (bool(self.eigene) and name not in self.eigene) or gegner_seite
+            ergebnis.append((Einheit(name, fx, fy, luft, not gegner, roh), box, sicher))
         return ergebnis

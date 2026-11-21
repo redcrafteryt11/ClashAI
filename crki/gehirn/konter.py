@@ -2,6 +2,7 @@ from crki.gehirn.regeln import Zug, platz
 import time
 from crki.deck import NAME
 from crki.karten import alle
+from crki.zeiten import bis_wirkung
 
 MITTE_X = 9.0
 REAKTION = 1.0
@@ -22,53 +23,55 @@ def _mitte(x):
     return MITTE_X - 0.5 if x < MITTE_X else MITTE_X + 0.5
 
 
-def _kite(s):
-    x, y = s.bald(REAKTION)
+def _kite(s, t):
+    x, y = s.bald(t)
     if not 15.5 <= y <= 21.5:
         return None
     return _mitte(x), max(y + 1.0, 18.5)
 
 
-def _kanone(s):
-    x, y = s.bald(REAKTION)
-    start = 9.0 if _tempo(s) >= 2 else 13.0
+def _kanone(s, t):
+    x, y = s.bald(t)
+    start = 10.0 if _tempo(s) >= 1.5 else 15.0
     if not start <= s.einheit.y <= 20.0:
         return None
     return _mitte(x), 21.0
 
 
-def _drauf(s):
-    x, y = s.bald(REAKTION)
+def _drauf(s, t):
+    x, y = s.bald(t)
     if y < 17.0:
         return None
     return x, y
 
 
-def _log(s):
-    x, y = s.bald(0.6)
+def _log(s, t):
+    x, y = s.bald(t)
     if y < 15.0:
         return None
     return x, min(y + 1.5, 31.0)
 
 
-def _zauber(s):
-    x, y = s.bald(1.2)
+def _zauber(s, t):
+    if not s.sicher(t):
+        return None
+    x, y = s.bald(t)
     if y < 13.0:
         return None
     return x, y
 
 
-def _hinter_turm(s):
-    x, y = s.bald(REAKTION)
+def _hinter_turm(s, t):
+    x, y = s.bald(t)
     if y < 12.0:
         return None
-    return (3.5 if x < MITTE_X else 14.5) + (1.5 if x < MITTE_X else -1.5), 26.5
+    return (MITTE_X - 1.5 if x < MITTE_X else MITTE_X + 1.5), min(max(y + 4.0, 20.0), 24.0)
 
 
-def _drauf_sicher(s):
+def _drauf_sicher(s, t):
     if s.einheit.name in FLAECHE:
         return None
-    return _drauf(s)
+    return _drauf(s, t)
 
 
 def _tempo(s):
@@ -186,8 +189,8 @@ def _verteidigen(lage, spuren, beantwortet):
             if name not in gruppe:
                 continue
             for karte, ort in optionen:
-                if not _bereit(lage, karte) or not (p := ort(s)):
+                if not _bereit(lage, karte) or not (p := ort(s, bis_wirkung(karte, s.einheit.x, s.einheit.y))):
                     continue
-                beantwortet.add(s.id)
-                return Zug(karte, *platz(*p, alle()[karte].zauber), f"Konter: {karte} gegen {name}")
+                beantwortet.add(s.id, bis_wirkung(karte) + 1.0)
+                return Zug(karte, *platz(*p, alle()[karte].zauber), f"Konter: {karte} gegen {name}", s.id)
     return None

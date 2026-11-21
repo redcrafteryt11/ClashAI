@@ -1,4 +1,5 @@
 import json
+import time
 import random
 from pathlib import Path
 import numpy as np
@@ -10,8 +11,11 @@ from crki.replay.merkmale import BREITE, DECK, HOEHE, VOKABEL, basis, merkmale
 from crki.replay.netz import KARTEN, ReplayGehirn
 from crki.sehen.kartennamen import zu_karte
 
+VERLAUF = datei("gehirn").with_name(f"verlauf_{NAME}.json")
 QUELLE = datei("replays")
 EIGENE = datei("eigene")
+BOT = datei("bot")
+GEWICHT_BOT = {True: 1.5, None: 0.6, False: 0.3}
 ZIEL = datei("gehirn")
 WARTEN = len(DECK)
 GEWICHT_GLEICH = {8: 1.0, 7: 0.8, 6: 0.5}
@@ -19,6 +23,8 @@ GEWICHT_EIGENE = 2.0
 
 
 def normalisieren(spiel):
+    if spiel.get("normalisiert"):
+        return spiel["zuege"]
     zuege = []
     for z in spiel["zuege"]:
         if z["kind"] != "play_card" or z["grid_x"] is None:
@@ -65,7 +71,7 @@ class Daten(Dataset):
 
 def main():
     spiele = []
-    for quelle, eigen in ((QUELLE, False), (EIGENE, True)):
+    for quelle, art in ((QUELLE, "replay"), (EIGENE, "eigen"), (BOT, "bot")):
         if not quelle.exists():
             continue
         with open(quelle) as d:
@@ -73,8 +79,9 @@ def main():
                 s = json.loads(zeile)
                 zuege = normalisieren(s)
                 if len(zuege) > 10:
-                    gewicht = GEWICHT_EIGENE if eigen else GEWICHT_GLEICH.get(s.get("gleich", 8), 0.5)
-                    spiele.append({"zuege": zuege, "sieg": s["sieg"], "gewicht": gewicht})
+                    gewicht = GEWICHT_EIGENE if art == "eigen" else GEWICHT_BOT[s["sieg"]] if art == "bot" else GEWICHT_GLEICH.get(s.get("gleich", 8), 0.5)
+                    spiele.append({"zuege": zuege, "sieg": bool(s["sieg"]) or art == "bot", "gewicht": gewicht})
+    print(f"davon {sum(1 for _ in open(BOT)) if BOT.exists() else 0} Spiele vom Bot selbst")
     print(f"Deck {NAME}: {sum(s['gewicht'] == GEWICHT_EIGENE for s in spiele)} eigene Spiele")
     namen = sorted({z["karte"] for s in spiele for z in s["zuege"]})
     vokabel = {n: i + 2 for i, n in enumerate(namen)}
@@ -94,7 +101,7 @@ def main():
     opt = torch.optim.AdamW(netz.parameters(), lr=3e-4, weight_decay=0.01)
     lern_lader = DataLoader(lern, batch_size=512, shuffle=True, num_workers=6, persistent_workers=True)
     pruef_lader = DataLoader(pruef, batch_size=1024, num_workers=4)
-    bestes = 0.0
+    bestes, beste_werte = 0.0, (0.0, 0.0)
     for runde in range(12):
         netz.train()
         for schritt, (k, e, a, w, f, g) in enumerate(lern_lader):
@@ -127,10 +134,13 @@ def main():
         karte, ort_q = richtig_karte / max(anzahl_karte, 1), richtig_ort / max(anzahl_ort, 1)
         print(f"Runde {runde + 1}: richtige Karte {karte:.0%}, Ort auf 1 Feld genau {ort_q:.0%}")
         if karte + ort_q > bestes:
-            bestes = karte + ort_q
+            bestes, beste_werte = karte + ort_q, (karte, ort_q)
             torch.save({"netz": netz.state_dict(), "vokabel": len(vokabel) + 2}, ZIEL)
             print("  gespeichert")
 
+    verlauf = json.loads(VERLAUF.read_text()) if VERLAUF.exists() else []
+    verlauf.append({"zeit": time.time(), "spiele": len(spiele), "bot": sum(1 for _ in open(BOT)) if BOT.exists() else 0, "karte": beste_werte[0], "ort": beste_werte[1]})
+    VERLAUF.write_text(json.dumps(verlauf))
 
 if __name__ == "__main__":
     main()

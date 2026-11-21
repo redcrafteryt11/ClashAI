@@ -91,11 +91,15 @@ class HandErkennung:
         self.erlaubt = {k: v for k, v in self.alle.items() if k[0] in erlaubt} if erlaubt else None
         self.deck = {}
         self.gesehen = Counter()
+        self.merker = [None] * 4
+        self.klein = {k: cv2.resize(v, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA) for k, v in self.alle.items()}
 
-    def _vorauswahl(self, bereich, anzahl=12):
-        grob = {k: float(cv2.matchTemplate(bereich, v, cv2.TM_CCOEFF_NORMED).max()) for k, v in self.alle.items()}
+    def _vorauswahl(self, bereich, anzahl=12, quelle=None):
+        quelle = quelle or self.alle
+        b = cv2.resize(bereich, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+        grob = {k: float(cv2.matchTemplate(b, self.klein[k], cv2.TM_CCOEFF_NORMED).max()) for k in quelle if self.klein[k].shape[0] <= b.shape[0] and self.klein[k].shape[1] <= b.shape[1]}
         beste = sorted(grob, key=grob.get, reverse=True)[:anzahl]
-        return {k: self.alle[k] for k in beste}
+        return {k: quelle[k] for k in beste}
 
     def neues_spiel(self):
         self.deck = {}
@@ -104,9 +108,21 @@ class HandErkennung:
     def _slot(self, bild, slot):
         bereich = _suchbereich(bild, slot)
         if _leer(bild, slot):
+            self.merker[slot] = None
             return None, "", 0.0
-        kandidaten = self.erlaubt or (self.deck if len({k[0] for k in self.deck}) >= 8 else self._vorauswahl(bereich))
+        klein = cv2.resize(bereich, (24, 24)).astype(np.int16)
+        alt = self.merker[slot]
+        if alt is not None and np.abs(alt[0] - klein).mean() < 6:
+            return alt[1]
+        ergebnis = self._erkennen(bild, slot, bereich)
+        self.merker[slot] = (klein, ergebnis)
+        return ergebnis
+
+    def _erkennen(self, bild, slot, bereich):
+        kandidaten = self._vorauswahl(bereich, 5, self.erlaubt) if self.erlaubt else (self.deck if len({k[0] for k in self.deck}) >= 8 else self._vorauswahl(bereich))
         werte = {k: _aehnlichkeit(bereich, v) for k, v in kandidaten.items()}
+        if not werte:
+            return None, "", 0.0
         bester = max(werte, key=werte.get)
         if werte[bester] < SCHWELLE:
             if not _leer(bild, slot) and spielbar(bild, slot):

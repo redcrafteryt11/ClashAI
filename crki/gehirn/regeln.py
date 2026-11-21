@@ -43,6 +43,7 @@ class Zug:
     x: float
     y: float
     grund: str
+    ziel: int = -1
 
 
 TUERME = ((1.5, 21.5, 5.5, 25.5), (12.5, 21.5, 16.5, 25.5), (6.5, 26.0, 11.5, 31.0))

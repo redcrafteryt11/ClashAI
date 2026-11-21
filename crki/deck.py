@@ -31,5 +31,5 @@ KARTEN = DECK["karten"]
 
 def datei(art):
     if NAME == "hog26":
-        return {"gehirn": MODELL_ORDNER / "gehirn.pt", "vokabel": MODELL_ORDNER / "vokabel.json", "replays": REPLAY_ORDNER / "hog26.jsonl", "eigene": REPLAY_ORDNER / "eigene_hog26.jsonl"}[art]
-    return {"gehirn": MODELL_ORDNER / f"gehirn_{NAME}.pt", "vokabel": MODELL_ORDNER / f"vokabel_{NAME}.json", "replays": REPLAY_ORDNER / f"{NAME}.jsonl", "eigene": REPLAY_ORDNER / f"eigene_{NAME}.jsonl"}[art]
+        return {"gehirn": MODELL_ORDNER / "gehirn.pt", "vokabel": MODELL_ORDNER / "vokabel.json", "replays": REPLAY_ORDNER / "hog26.jsonl", "eigene": REPLAY_ORDNER / "eigene_hog26.jsonl", "bot": REPLAY_ORDNER / "bot_hog26.jsonl"}[art]
+    return {"gehirn": MODELL_ORDNER / f"gehirn_{NAME}.pt", "vokabel": MODELL_ORDNER / f"vokabel_{NAME}.json", "replays": REPLAY_ORDNER / f"{NAME}.jsonl", "eigene": REPLAY_ORDNER / f"eigene_{NAME}.jsonl", "bot": REPLAY_ORDNER / f"bot_{NAME}.jsonl"}[art]
