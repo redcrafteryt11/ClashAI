@@ -7,6 +7,7 @@ from pathlib import Path
 from ultralytics import YOLO
 from crki.vision.classes_new import NAMES
 from crki.model_names import model_name
+from build_site import main as build_site
 from crki.onnx_fix import directml_fallback
 
 FOLDER = Path("data/dataset").resolve()
@@ -87,6 +88,7 @@ def arena_test():
         history.append({"name": model_name(len(history)), "date": time.strftime("%Y-%m-%d"), "arena50": round(best[0].map50, 3), "arena5095": round(best[0].map, 3), "green50": round(best[1].map50, 3) if best[1] else None, "green5095": round(best[1].map, 3) if best[1] else None, "val_set": "new"})
         file.write_text(json.dumps(history, indent=1))
         print("Saved to the model history, see py stats.py")
+    build_site()
 
 
 def main():

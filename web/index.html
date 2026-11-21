@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClashRoyaleKI</title>
+<meta name="description" content="Eine KI, die Clash Royale nur mit den Augen spielt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a href="#top" class="logo">
+      <span class="logo-tile">Cr</span>
+      <span class="logo-text">ClashRoyaleKI</span>
+    </a>
+    <nav aria-label="Hauptnavigation">
+      <a href="#modelle">Modelle</a>
+      <a href="#technik">Technik</a>
+      <a href="#download" class="nav-cta">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="top" class="hero wrap">
+    <div class="hero-text reveal">
+      <p class="eyebrow">PRIVATE VORSCHAU</p>
+      <h1>Eine KI, die Clash Royale <span class="glow">nur mit den Augen</span> spielt.</h1>
+      <p class="lead">Sie schaut auf den Bildschirm, erkennt jede Einheit, entscheidet und legt die Karte. Rund 0,1 Sekunden vom Bild bis zur Karte. Kein Auslesen von Spieldaten, nur das, was ein Spieler auch sieht.</p>
+      <div class="buttons">
+        <a href="#download" class="btn btn-primary">Zum Download</a>
+        <a href="#modelle" class="btn btn-ghost">Alle Modelle ansehen</a>
+      </div>
+    </div>
+    <div class="hero-card-wrap reveal">
+      <div class="element big tilt current" id="hero-card">
+        <div class="el-top"><span id="hero-nr"></span><span class="pulse-dot">aktiv</span></div>
+        <div class="el-symbol" id="hero-symbol"></div>
+        <div class="el-bottom">
+          <span class="el-name" id="hero-name"></span>
+          <span class="el-sub" id="hero-sub"></span>
+        </div>
+        <div class="scanline" aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap stats" aria-label="Zahlen">
+    <div class="stat reveal"><span class="num" data-count="0.1" data-decimals="1" data-suffix=" s">0,1 s</span><span class="label">vom Bild bis zur gelegten Karte</span></div>
+    <div class="stat reveal"><span class="num" data-count="144">144</span><span class="label">Einheiten, die sie unterscheiden kann</span></div>
+    <div class="stat reveal"><span class="num" data-count="4096">4096</span><span class="label">Profi-Spiele, aus denen das Gehirn gelernt hat</span></div>
+    <div class="stat reveal"><span class="num" data-count="8400" data-suffix="+">8400+</span><span class="label">von Hand korrigierte Trainingsbilder</span></div>
+  </section>
+
+  <section id="modelle" class="band">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Das Periodensystem der Modelle</h2>
+        <p>Jede Version bekommt den Namen eines leicht abgewandelten chemischen Elements, in der Reihenfolge des Periodensystems. Der Balken zeigt, wie viele Einheiten sie in der Arena richtig erkennt.</p>
+      </div>
+      <div class="table" id="models"></div>
+    </div>
+  </section>
+
+  <section id="technik" class="wrap steps-section">
+    <div class="section-head reveal">
+      <h2>So spielt sie</h2>
+      <p>Vier Stufen laufen gleichzeitig, jede in ihrem eigenen Thread.</p>
+    </div>
+    <ol class="steps">
+      <li class="step reveal"><span class="step-nr">01</span><h3>Sehen</h3><p>30 Bilder pro Sekunde vom Emulator. Ein YOLO-Modell findet jede Einheit, ein Bildabgleich liest die Handkarten.</p></li>
+      <li class="step reveal"><span class="step-nr">02</span><h3>Verstehen</h3><p>Einheiten werden verfolgt und als eigen oder gegnerisch eingeordnet. Sie zählt das Elixier des Gegners mit und merkt sich sein Deck.</p></li>
+      <li class="step reveal hot"><span class="step-nr">03</span><h3>Entscheiden</h3><p>Konter-Regeln für gefährliche Lagen, eine Prüfung gegen verschwendete Zauber und ein Transformer-Gehirn aus Profi-Replays.</p></li>
+      <li class="step reveal"><span class="step-nr">04</span><h3>Handeln</h3><p>Die Karte wird per Maus gezogen und kontrolliert. Jedes Spiel wird gespeichert und hilft beim nächsten Training.</p></li>
+    </ol>
+  </section>
+
+  <section id="download" class="wrap">
+    <div class="download reveal">
+      <div class="dl-text">
+        <h2>Download</h2>
+        <p>Im Moment nur mit Zugang. Die KI ist für das Trainingslager und Freundschaftskämpfe gedacht, nicht für Ranglisten-Spiele.</p>
+        <ul>
+          <li>Windows 10 oder 11, Grafikkarte mit DirectX 12</li>
+          <li>Google Play Games Developer Emulator</li>
+          <li>Python 3.12 oder neuer</li>
+        </ul>
+      </div>
+      <div class="dl-action">
+        <a href="#" class="btn btn-primary btn-big" id="dl-btn">ClashRoyaleKI herunterladen</a>
+        <span class="dl-meta" id="dl-meta"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <span>Gebaut von RedCrafterYT11</span>
+    <a href="https://redcrafteryt11.net">redcrafteryt11.net</a>
+  </div>
+</footer>
+
+<script src="models.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
