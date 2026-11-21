@@ -202,7 +202,10 @@ def main():
         nah = vorher_name and name.isdigit() and vorher_name.isdigit()
         if not (nah and int(name) - int(vorher_name) < SPIEL_LUECKE):
             spiel = Counter()
-        boxen = vorbereiten(name, vorschlag, bild, vorher if z["uebernehmen"] and nah and int(name) - int(vorher_name) < UEBERNEHMEN else None, vorher_bild)
+        if letzte:
+            boxen = [[*b, 1.0] for b in laden(name)]
+        else:
+            boxen = vorbereiten(name, vorschlag, bild, vorher if z["uebernehmen"] and nah and int(name) - int(vorher_name) < UEBERNEHMEN else None, vorher_bild)
         verlauf = []
         z.update(modus=None, neu=None, suche=None)
 
