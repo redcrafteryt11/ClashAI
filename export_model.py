@@ -4,7 +4,7 @@ from pathlib import Path
 from ultralytics import YOLO
 from crki.onnx_fix import directml_fallback
 
-sources = {"old": "data/training/before.pt", "last_item": "data/training/run/weights/last.pt"}
+sources = {"old": "data/training/before.pt", "last": "data/training/run/weights/last.pt"}
 kind = next((a for a in sources if a in sys.argv), None)
 source = Path(sources.get(kind, "data/training/run/weights/best.pt"))
 half_k = "fp16" in sys.argv
