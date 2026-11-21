@@ -9,6 +9,7 @@ from crki.karten import alle
 RADIUS = 2.5
 VERLIEREN = 0.4
 TREFFER = 2
+SOFORT = 0.8
 PARAMETER = Path(__file__).resolve().parents[2] / "daten" / "modell" / "tracking.json"
 ALPHA, BETA = json.loads(PARAMETER.read_text()) if PARAMETER.exists() else (0.65, 0.15)
 AUFZEICHNEN = Path(__file__).resolve().parents[2] / "daten" / "debug" / "spuren.jsonl"
@@ -58,17 +59,18 @@ class GegnerSpur:
         nah = [s for s in frei if s.einheit.name == e.name and abs(s.einheit.x - e.x) < RADIUS and abs(s.einheit.y - e.y) < RADIUS]
         return min(nah, key=lambda s: abs(s.einheit.x - e.x) + abs(s.einheit.y - e.y), default=None)
 
-    def update(self, einheiten):
+    def update(self, einheiten, sicherheiten=None):
         jetzt = time.time()
         frei = list(self.spuren)
-        for e in einheiten:
+        sicherheiten = sicherheiten or [0.0] * len(einheiten)
+        for e, sicher in zip(einheiten, sicherheiten):
             if e.eigen or e.zauber:
                 continue
             s = self._passend(frei, e)
             if self.datei:
                 self.datei.write(f"{self.spiel} {e.name} {jetzt:.3f} {e.x:.2f} {e.y:.2f}\n")
             if not s:
-                self.spuren.append(Spur(self.naechste, e, 0.0, _tempo(e.name), jetzt, 1, e.y))
+                self.spuren.append(Spur(self.naechste, e, 0.0, _tempo(e.name), jetzt, TREFFER if sicher >= SOFORT else 1, e.y))
                 self.naechste += 1
                 continue
             frei.remove(s)

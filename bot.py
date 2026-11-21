@@ -1,6 +1,7 @@
 import ctypes
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 import cv2
 import numpy as np
@@ -125,6 +126,7 @@ def main():
         beob, spur, sammler = GegnerBeobachter(z["gegner"]), EigeneSpur(), Sammler()
         gspur, beantwortet = GegnerSpur(), z["bedrohungen"]
         letzte_nr = -1
+        helfer = ThreadPoolExecutor(max_workers=1)
         warte_auf = []
         while not z["ende"]:
             bild, bild_zeit, bild_nr = z["bild"], z.get("bild_zeit", 0.0), z["nr"]
@@ -152,9 +154,13 @@ def main():
             z["gegner"].tick(t - letzter)
             letzter = t
             t0 = time.time()
-            karten = handerkennung.hand(bild)
+            zukunft = helfer.submit(handerkennung.hand, bild)
+            roh_vorab = augen.erkennen(bild) if z.get("kampf") else None
+            if roh_vorab is not None:
+                messung.eintragen("truppen", (time.time() - t0) * 1000)
+            karten = zukunft.result()
             z["karten_jetzt"] = [k[0] for k in karten]
-            messung.eintragen("hand", (time.time() - t0) * 1000)
+            messung.eintragen("hand_und_truppen", (time.time() - t0) * 1000)
             if sum(k[0] is not None for k in karten) < 2:
                 if z.get("kampf"):
                     z.setdefault("weg", time.time())
@@ -182,16 +188,14 @@ def main():
             spielzeit = time.time() - z["start"]
             augen.eigene = {k[0] for k in handerkennung.deck}
             z["hand"] = [(k[0] or "?") + (f" ({k[3]})" if k[3] else "") for k in karten]
-            t0 = time.time()
-            roh_erkannt = augen.erkennen(bild)
-            messung.eintragen("truppen", (time.time() - t0) * 1000)
+            roh_erkannt = roh_vorab if roh_vorab is not None else augen.erkennen(bild)
             t0 = time.time()
             sammler.speichern(bild, roh_erkannt)
             z["bilder"] = sammler.anzahl
             erkannt = [t for t in spur.zuordnen(roh_erkannt) if not falsch(t[0])]
             einheiten = [e for e, _, _ in erkannt]
             roh_einheiten = einheiten
-            stabil = gspur.update(einheiten)
+            stabil = gspur.update(einheiten, [c for _, _, c in erkannt])
             z["ziele"] = {s.id: s.erstes for s in stabil}
             for w in list(warte_auf):
                 karte, wx, wy, wann = w

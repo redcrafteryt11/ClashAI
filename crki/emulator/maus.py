@@ -1,10 +1,12 @@
 import ctypes
+import os
 import time
 from ctypes import wintypes
 from crki.emulator.fenster import GERAET, _bereich, _fenster
 
 user32 = ctypes.windll.user32
 LINKS_RUNTER, LINKS_HOCH = 0x0002, 0x0004
+ART = os.environ.get("CRKI_EINGABE", "drag")
 
 
 class MAUSEINGABE(ctypes.Structure):
@@ -29,19 +31,32 @@ class Maus:
         l, o, r, u = _bereich(self.hwnd)
         return round(l + x * (r - l) / GERAET[0]), round(o + y * (u - o) / GERAET[1])
 
-    def karte_legen(self, kx, ky, zx, zy):
+    def karte_legen(self, kx, ky, zx, zy, art=None):
+        art = art or ART
         alt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(alt))
         t = time.perf_counter()
         ax, ay = self._bildschirm(kx, ky)
         bx, by = self._bildschirm(zx, zy)
-        user32.SetCursorPos(ax, ay)
-        _taste(LINKS_RUNTER)
-        time.sleep(0.04)
-        for i in range(1, 9):
-            user32.SetCursorPos(round(ax + (bx - ax) * i / 8), round(ay + (by - ay) * i / 8))
-            time.sleep(0.01)
-        time.sleep(0.03)
-        _taste(LINKS_HOCH)
+        if art == "tippen":
+            self._tippen(ax, ay)
+            time.sleep(0.025)
+            self._tippen(bx, by)
+        else:
+            schritte, halten, warten, ende = {"schnell": (2, 0.02, 0.01, 0.02), "drag": (8, 0.04, 0.01, 0.03)}[art]
+            user32.SetCursorPos(ax, ay)
+            _taste(LINKS_RUNTER)
+            time.sleep(halten)
+            for i in range(1, schritte + 1):
+                user32.SetCursorPos(round(ax + (bx - ax) * i / schritte), round(ay + (by - ay) * i / schritte))
+                time.sleep(warten)
+            time.sleep(ende)
+            _taste(LINKS_HOCH)
         user32.SetCursorPos(alt.x, alt.y)
         return (time.perf_counter() - t) * 1000
+
+    def _tippen(self, x, y):
+        user32.SetCursorPos(x, y)
+        _taste(LINKS_RUNTER)
+        time.sleep(0.02)
+        _taste(LINKS_HOCH)
