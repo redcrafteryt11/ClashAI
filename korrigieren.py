@@ -176,11 +176,15 @@ def main():
         print(f"Nur Bilder aus Spielen mit diesem Deck: {vorher} -> {len(offen)} (anderes Deck: $env:CRKI_DECK=\"hog26\")")
     offen = sorted(offen, key=lambda n: int(n) if n.isdigit() else 0)
     if "--alle" not in sys.argv and not letzte:
-        duenn, zuletzt = [], None
-        for n in offen:
-            if not n.isdigit() or zuletzt is None or int(n) - zuletzt >= ABSTAND:
-                duenn.append(n)
-                zuletzt = int(n) if n.isdigit() else zuletzt
+        duenn, zuletzt = [n for n in offen if not n.isdigit()], None
+        offen_set = set(offen)
+        zeiten = sorted({int(n) for n in offen if n.isdigit()} | {int(n) for n in fertig if n.isdigit()})
+        for t in zeiten:
+            if str(t) not in offen_set:
+                zuletzt = t
+            elif zuletzt is None or t - zuletzt >= ABSTAND:
+                duenn.append(str(t))
+                zuletzt = t
         print(f"Ausgedünnt: jedes Bild mindestens {ABSTAND / 1000:.0f} s auseinander, {len(offen)} -> {len(duenn)}")
         offen = duenn
     print(f"{len(offen)} Bilder offen, {len(fertig)} schon geprüft")
