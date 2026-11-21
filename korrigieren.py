@@ -156,20 +156,26 @@ def ecken(box, b, h):
 def main():
     schnell = schnellklassen()
     fertig = set(GEPRUEFT.read_text().split()) if GEPRUEFT.exists() else set()
-    if "--eigene" in sys.argv:
+    letzte = int(sys.argv[sys.argv.index("--letzte") + 1]) if "--letzte" in sys.argv else 0
+    if letzte:
+        reihe = list(dict.fromkeys(GEPRUEFT.read_text().split()))[-letzte:]
+        fertig -= set(reihe)
+    if letzte:
+        offen = [n for n in reihe if (ORDNER / "images" / f"{n}.jpg").exists()]
+    elif "--eigene" in sys.argv:
         offen = [n for n in (ORDNER / "eigene_offen.txt").read_text().split() if n not in fertig]
     else:
         offen = sorted(p.stem for p in (ORDNER / "images").glob("*.jpg") if p.stem not in fertig and not p.stem.startswith(("syn_", "kcr_", "auto_")))
-    if "--arena" not in sys.argv:
+    if "--arena" not in sys.argv and not letzte:
         test = Path("daten/arenatest/images")
         offen = [n for n in offen if not (test / f"{n}.jpg").exists()]
     von, bis = DECK["zeitraum"]
     vorher = len(offen)
-    offen = [n for n in offen if not n.isdigit() or von <= int(n) < bis]
+    offen = [n for n in offen if letzte or not n.isdigit() or von <= int(n) < bis]
     if vorher != len(offen):
         print(f"Nur Bilder aus Spielen mit diesem Deck: {vorher} -> {len(offen)} (anderes Deck: $env:CRKI_DECK=\"hog26\")")
     offen = sorted(offen, key=lambda n: int(n) if n.isdigit() else 0)
-    if "--alle" not in sys.argv:
+    if "--alle" not in sys.argv and not letzte:
         duenn, zuletzt = [], None
         for n in offen:
             if not n.isdigit() or zuletzt is None or int(n) - zuletzt >= ABSTAND:
