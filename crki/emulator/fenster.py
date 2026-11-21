@@ -45,7 +45,7 @@ class FensterBild:
             return
         if self.region is not None:
             self.cam.stop()
-        self.cam.start(region=region, target_fps=60, video_mode=False)
+        self.cam.start(region=region, target_fps=30, video_mode=False)
         self.region = region
 
     def screenshot(self):

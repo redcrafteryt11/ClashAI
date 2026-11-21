@@ -2,6 +2,8 @@ import time
 from dataclasses import replace
 from pathlib import Path
 import torch
+
+torch.set_num_threads(2)
 from crki.gehirn.regeln import Zug, platz
 from crki.karten import alle
 from crki.deck import DECK as DECK_INFO, datei
