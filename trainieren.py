@@ -1,3 +1,4 @@
+import json
 import random
 import time
 import sys
@@ -78,6 +79,13 @@ def arenatest():
         gruen_text = f"{g.map50:.2f} / {g.map:.2f}" if g else "-"
         print(f"{name:<8} | {gruen_text:<12} | {a.map50:.2f} / {a.map:.2f}")
         print(f"ARENA-TEST {name}: mAP50 {a.map50:.3f}, mAP50-95 {a.map:.3f}")
+    best = next(((a, g) for n, a, g in ergebnis if n == "best"), None)
+    datei = Path("daten/modell/modell_verlauf.json")
+    verlauf = json.loads(datei.read_text()) if datei.exists() else []
+    if best and not any(abs(v["arena50"] - best[0].map50) < 1e-3 and abs(v["arena5095"] - best[0].map) < 1e-3 for v in verlauf):
+        verlauf.append({"name": f"Kaggle {len(verlauf)}", "datum": time.strftime("%Y-%m-%d"), "arena50": round(best[0].map50, 3), "arena5095": round(best[0].map, 3), "gruen50": round(best[1].map50, 3) if best[1] else None, "gruen5095": round(best[1].map, 3) if best[1] else None, "pruefsatz": "neu"})
+        datei.write_text(json.dumps(verlauf, indent=1))
+        print("Im Modell-Verlauf gespeichert, siehe py statistik.py")
 
 
 def main():

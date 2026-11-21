@@ -44,9 +44,19 @@ def erstellen():
         f"<h1>ClashRoyaleKI – {NAME}</h1><p>{len(spiele)} Bot-Spiele: {siege} Siege, {niederlagen} Niederlagen, {len(spiele) - siege - niederlagen} unklar</p>",
         diagramm("Siegquote (letzte 10 Spiele)", [("Siegquote", "#4af", quote)], len(spiele), punkte),
         diagramm("Gehirn nach jedem Training", [("richtige Karte", "#fb3", [v["karte"] for v in verlauf]), ("Ort auf 1 Feld genau", "#c6f", [v["ort"] for v in verlauf])], len(verlauf)),
+        modelle_diagramm(),
         diagramm("Eigene Züge pro Spiel (geteilt durch 50)", [("Züge", "#6c9", [min(sum(z["seite"] == 0 for z in s["zuege"]) / 50, 1) for s in spiele])], len(spiele)),
     ]
     ZIEL.write_text(f'<html><head><meta charset="utf-8"><meta http-equiv="refresh" content="10"><title>Statistik</title></head><body style="background:#111;color:#eee;font-family:sans-serif;padding:20px">{"".join(teile)}</body></html>', encoding="utf-8")
+
+
+def modelle_diagramm():
+    datei = Path("daten/modell/modell_verlauf.json")
+    modelle = json.loads(datei.read_text()) if datei.exists() else []
+    if not modelle:
+        return ""
+    namen = " · ".join(f"{i + 1}: {m['name']} ({m['datum']})" for i, m in enumerate(modelle))
+    return diagramm("Erkennungsmodelle: deine Arena und grüne Arena (mAP50)", [("deine Arena", "#f84", [m["arena50"] for m in modelle]), ("grüne Arena", "#4c4", [m.get("gruen50") for m in modelle])], len(modelle)) + f"<p style='color:#999'>{namen}. Grüne Arena ab Kaggle 2 mit strengerem Prüfsatz, nicht direkt vergleichbar.</p>"
 
 
 def main():
