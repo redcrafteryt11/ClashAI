@@ -101,7 +101,7 @@ def main():
     pressed(F9), pressed(F10)
     print("F9 = bot on/off, F10 = quit")
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
-    z = {"active": False, "move": None, "detected": [], "elix": 0.0, "enemy": enemy, "ms": 0, "image": None, "end": False, "action": None, "done_queue": [], "nr": 0, "cards_jetzt": [], "goals": {}, "bedrohungen": Threats(), "left": left, "f": f}
+    z = {"active": False, "move": None, "detected": [], "elix": 0.0, "enemy": enemy, "ms": 0, "image": None, "end": False, "action": None, "done_queue": [], "nr": 0, "cards_now": [], "goals": {}, "threats": Threats(), "left": left, "f": f}
     metrics = Metrics()
 
     def act():
@@ -113,13 +113,13 @@ def main():
             move = a["move"]
             age = time.time() - a["frame_time"]
             goals = z["goals"]
-            if age > MAX_AGE_ACTION or move.card not in z["cards_jetzt"] or (move.goal >= 0 and move.goal not in goals):
+            if age > MAX_AGE_ACTION or move.card not in z["cards_now"] or (move.goal >= 0 and move.goal not in goals):
                 if move.goal >= 0:
-                    z["bedrohungen"].release(move.goal)
+                    z["threats"].release(move.goal)
                 metrics.record("discarded", age * 1000)
                 z["action"] = None
                 continue
-            slot = z["cards_jetzt"].index(move.card)
+            slot = z["cards_now"].index(move.card)
             sx, sy = slot_pixel(slot)
             zx, zy = tile_to_pixel(move.x, move.y)
             duration = mouse.place_card(z["left"] + round(sx * z["f"]), sy, z["left"] + round(zx * z["f"]), zy)
@@ -137,7 +137,7 @@ def main():
     def think():
         last, last_move = time.time(), 0.0
         obs, track, collector = EnemyObserver(z["enemy"]), OwnTracker(), Collector()
-        etrack, answered = EnemyTracker(), z["bedrohungen"]
+        etrack, answered = EnemyTracker(), z["threats"]
         last_nr = -1
         helper = ThreadPoolExecutor(max_workers=1)
         waiting_for = []
@@ -151,8 +151,8 @@ def main():
             if z.get("new"):
                 z["enemy"], z["move"], z["new"] = Enemy(), None, False
                 obs, track = EnemyObserver(z["enemy"]), OwnTracker()
-                etrack, z["bedrohungen"] = EnemyTracker(), Threats()
-                answered = z["bedrohungen"]
+                etrack, z["threats"] = EnemyTracker(), Threats()
+                answered = z["threats"]
             while z["done_queue"]:
                 move, when, a = z["done_queue"].pop(0)
                 last_move = when
@@ -172,7 +172,7 @@ def main():
             if raw_early is not None:
                 metrics.record("units", (time.time() - t0) * 1000)
             cards = future.result()
-            z["cards_jetzt"] = [k[0] for k in cards]
+            z["cards_now"] = [k[0] for k in cards]
             metrics.record("hand_and_units", (time.time() - t0) * 1000)
             if sum(k[0] is not None for k in cards) < 2:
                 if z.get("battle"):
@@ -182,7 +182,7 @@ def main():
                         continue
                     hand_detector.new_game()
                     z["tower_gone"], z["tower_empty"] = [False, False], [0.0, 0.0]
-                    z["gegner_cards"] = Counter()
+                    z["enemy_cards"] = Counter()
                     if replay:
                         z["evaluate"] = (list(replay.moves), time.time())
                         replay.new_game()
@@ -199,6 +199,10 @@ def main():
             z.pop("gone", None)
             if not z.get("battle"):
                 z["start"] = time.time()
+                if z.get("evaluate"):
+                    moves, _ = z.pop("evaluate")
+                    if store(moves, outcome(image), image):
+                        print(f"Game saved: result unclear, {sum(x['side'] == 0 for x in moves)} own moves")
             z["battle"] = True
             game_time = time.time() - z["start"]
             detector.own_units = {k[0] for k in hand_detector.deck}
@@ -208,7 +212,7 @@ def main():
             collector.store(image, raw_detected)
             z["images"] = collector.count
             detected = [t for t in track.assign(raw_detected) if not is_bogus(t[0])]
-            enemy_counts = z.setdefault("gegner_cards", Counter())
+            enemy_counts = z.setdefault("enemy_cards", Counter())
             if sum(enemy_counts.values()) >= 12 and len(enemy_counts) > 8:
                 deck = {n for n, _ in enemy_counts.most_common(8)} | SPAWNS
                 detected = [t for t in detected if t[0].own or t[0].spell or t[0].name in deck or t[2] >= 0.9]
