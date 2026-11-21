@@ -263,7 +263,7 @@ def main():
         z["links"], z["f"] = links, f
         bild = vollbild(roh[:, links:rechts])
         z["bild"], z["bild_zeit"], z["nr"] = bild, time.time(), z["nr"] + 1
-        anzeige = zeichnen(z.get("erkannt_bild", bild) if z.get("kampf") else bild, z["erkannt"], z["zug"], z["aktiv"], z["gegner"], z["elix"])
+        anzeige = zeichnen(z.get("erkannt_bild", bild) if z.get("kampf") and os.environ.get("CRKI_ANZEIGE") == "genau" else bild, z["erkannt"], z["zug"], z["aktiv"], z["gegner"], z["elix"])
         cv2.putText(anzeige, "Hand: " + ", ".join(z.get("hand", [])), (10, 175), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 0), 1)
         cv2.putText(anzeige, f"{'Kampf' if z.get('kampf') else 'kein Kampf'}  Denken: {z['ms']} ms  Bilder: {z.get('bilder', 0)}", (10, 150), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
         cv2.imshow(FENSTER, anzeige)
