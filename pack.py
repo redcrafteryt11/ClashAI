@@ -34,6 +34,8 @@ def main():
         text(z, "data.yaml", yaml)
         if "--small" in sys.argv:
             text(z, "small.txt", "yolo11n")
+        if "--big" in sys.argv:
+            text(z, "big.txt", "yolo11m")
         z.add(START, "start.pt")
         for i, (name, image) in enumerate(files.items()):
             z.add(image, f"images/{name}")

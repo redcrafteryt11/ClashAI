@@ -190,6 +190,18 @@ def corners(box, b, h):
     return (x - w / 2) * b, (y - hh / 2) * h, (x + w / 2) * b, (y + hh / 2) * h
 
 
+def hardest_first(pending, suggestion):
+    print(f"Sorting {len(pending)} images, hardest first ...")
+    scores = {}
+    for i, name in enumerate(pending):
+        image = cv2.imread(str(FOLDER / "images" / f"{name}.jpg"))
+        boxes = suggestion.box_list(image) if image is not None else []
+        scores[name] = sum(1 - abs(box[5] - 0.55) / 0.45 for box in boxes if box[5] < 0.9)
+        if i % 500 == 499:
+            print(f"  {i + 1}/{len(pending)}")
+    return sorted(pending, key=lambda n: -scores[n])
+
+
 def main():
     fast = quick_classes()
     done = set(CHECKED.read_text().split()) if CHECKED.exists() else set()
@@ -224,12 +236,14 @@ def main():
                 last_time = t
         print(f"Thinned: images at least {DISTANCE / 1000:.0f} s apart, {len(pending)} -> {len(thinned)}")
         pending = thinned
+    suggestion = Suggestion()
+    if "--hard" in sys.argv and suggestion.e:
+        pending = hardest_first(pending, suggestion)
     print(f"{len(pending)} images open, {len(done)} already checked")
     print("Drag = new box, click = new box in the usual size of the class (inside a box: hold Ctrl), drag box = move, drag corner = resize")
     print("1-0 = deck class, T = search in window (empty: enemies of this game), right click = delete")
     print("Space = ok, X = discard, Z = undo, B = boxes from previous image on/off, Esc = cancel new box, Q = quit")
     print("With --auto-accept, confident images pass automatically")
-    suggestion = Suggestion()
     sizes, phantoms = box_sizes(), load_phantoms()
     cv2.namedWindow(WINDOW)
     z = {"mouse": (0, 0), "mode": None, "new": None, "search": None, "adopt": "--no-prev" not in sys.argv}
