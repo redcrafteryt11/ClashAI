@@ -152,7 +152,7 @@ def _leer(bild, slot):
 def spielbar(bild, slot):
     x0, x1 = SLOTS[slot]
     hsv = cv2.cvtColor(bild[VORLAGE_Y[0]:VORLAGE_Y[1], x0 + VORLAGE_RAND:x1 - VORLAGE_RAND], cv2.COLOR_BGR2HSV)
-    return float(hsv[:, :, 1].mean()) > 60
+    return float(hsv[:, :, 1].mean()) > 25
 
 
 def elixier(bild):
