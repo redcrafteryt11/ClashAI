@@ -202,7 +202,7 @@ def friedhof(lage):
 def _verteidigen(lage, spuren, beantwortet):
     for s in sorted(spuren, key=lambda s: -s.einheit.y):
         name = s.einheit.name
-        if s.id in beantwortet or not _allein(s, spuren):
+        if s.id in beantwortet:
             continue
         for gruppe, optionen in PLAENE:
             if name not in gruppe:

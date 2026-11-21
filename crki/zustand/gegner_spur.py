@@ -36,7 +36,7 @@ class Spur:
 
     @property
     def glaubwuerdig(self):
-        return self.start_y < TIEF or self.einheit.name in AUFTAUCHEN
+        return self.start_y < TIEF or self.einheit.name in AUFTAUCHEN or self.treffer >= 6
 
     def sicher(self, sekunden):
         return sekunden + time.time() - self.zeit <= MAX_VORHERSAGE
