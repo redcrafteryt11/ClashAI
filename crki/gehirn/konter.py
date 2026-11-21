@@ -170,14 +170,33 @@ def konter_zug(lage, spuren, beantwortet, roh=()):
     return zug or friedhof(lage)
 
 
+_giant = {}
+
+
+def giant_gelegt(x, y):
+    _giant.update(x=x, y=y, t=time.time())
+
+
+def _giant_an_der_bruecke(lage):
+    riese = next((e for e in lage.einheiten if e.eigen and e.name == "Giant" and e.y <= 17.5), None)
+    if riese:
+        return riese.x
+    if not _giant:
+        return None
+    ankunft = max(_giant["y"] - 16.0, 0.0) / 0.75 + 1.0
+    if ankunft <= time.time() - _giant["t"] <= ankunft + 6.0:
+        return _giant["x"]
+    return None
+
+
 def friedhof(lage):
     if NAME != "giant_gy" or not _bereit(lage, "Graveyard") or time.time() - _zuletzt.get("Graveyard", 0) < 8.0:
         return None
-    riese = next((e for e in lage.einheiten if e.eigen and e.name == "Giant" and e.y <= 15.0), None)
-    if not riese:
+    x = _giant_an_der_bruecke(lage)
+    if x is None:
         return None
     _zuletzt["Graveyard"] = time.time()
-    return Zug("Graveyard", *platz(3.5 if riese.x < MITTE_X else 14.5, 8.0, True), "Friedhof hinter den Giant")
+    return Zug("Graveyard", *platz(3.5 if x < MITTE_X else 14.5, 8.0, True), "Friedhof hinter den Giant")
 
 
 def _verteidigen(lage, spuren, beantwortet):

@@ -12,7 +12,7 @@ from crki.emulator.fenster import GERAET, FensterBild, vollbild
 from crki.emulator.gpg import Emulator
 from crki.emulator.maus import Maus
 from crki.gehirn.allgemein import entscheide, verteidigen
-from crki.gehirn.konter import konter_zug
+from crki.gehirn.konter import giant_gelegt, konter_zug
 from crki.gehirn.replay_gehirn import MODELL, ReplayEntscheider
 from crki.gehirn.regeln import Lage
 from crki.karten import alle
@@ -112,7 +112,11 @@ def main():
             messung.eintragen("eingabe", dauer)
             messung.eintragen("bild_bis_karte", (time.time() - a["bild_zeit"]) * 1000)
             reaktion = f" | Reaktion {1000 * (time.time() - ziele[zug.ziel]):.0f} ms" if zug.ziel in ziele else ""
+            z["pruefen"] = (zug.karte, a["elix"], time.time())
+            z["aktion_ende"] = time.time()
             z["erledigt"].append((zug, time.time(), a))
+            if zug.karte == "Giant":
+                giant_gelegt(zug.x, zug.y)
             z["aktion"] = None
             print(lesbar(f"{a['elix']:>4} Elixier | {zug.karte} -> ({zug.x:.1f}, {zug.y:.1f}) | {zug.grund} | {dauer:.0f} ms{reaktion}"))
 
@@ -214,7 +218,7 @@ def main():
             messung.eintragen("bildalter", (time.time() - bild_zeit) * 1000)
             if text := messung.bericht():
                 print(text)
-            if z["aktiv"] and not z["aktion"] and time.time() - letzter_zug > PAUSE and time.time() - bild_zeit < MAX_ALTER + dauer_ms / 1000:
+            if z["aktiv"] and not z["aktion"] and not z["erledigt"] and bild_zeit > z.get("aktion_ende", 0.0) + PAUSE and time.time() - bild_zeit < MAX_ALTER + dauer_ms / 1000:
                 t0 = time.time()
                 lage = Lage(elix, [k[0] for k in karten if k[2]], z["gegner"], einheiten)
                 zug = konter_zug(lage, stabil, beantwortet, roh_einheiten)
