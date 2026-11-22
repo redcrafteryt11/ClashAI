@@ -20,6 +20,7 @@ AUTO_ACCEPTED = FOLDER / "auto_accepted.txt"
 PHANTOMS = FOLDER / "phantoms.txt"
 TEACHER = FOLDER / "teacher"
 GRID_LOG = FOLDER / "grid_checked.txt"
+REVIEWED = FOLDER / "grid_reviewed.txt"
 AUTO_CONF = 0.9
 PHANTOM_HITS = 3
 PHANTOM_RADIUS = 0.025
@@ -214,6 +215,10 @@ def select_pending():
         grid = list(dict.fromkeys(GRID_LOG.read_text().split()))
         sample = random.sample(grid, min(int(sys.argv[sys.argv.index("--check") + 1]), len(grid)))
         return sample, done, len(sample)
+    if "--review" in sys.argv:
+        seen = set(REVIEWED.read_text().split()) if REVIEWED.exists() else set()
+        rest = [n for n in dict.fromkeys(GRID_LOG.read_text().split()) if n not in seen and (FOLDER / "images" / f"{n}.jpg").exists()]
+        return rest, done, len(rest)
     recent = int(sys.argv[sys.argv.index("--last") + 1]) if "--last" in sys.argv else 0
     if recent:
         row = list(dict.fromkeys(CHECKED.read_text().split()))[-recent:]
@@ -433,6 +438,9 @@ def main():
                 box_list[:] = history.pop()
             elif keycode == ord(" ") and not z["new"]:
                 store(name, [box[:5] for box in box_list])
+                if "--review" in sys.argv or "--check" in sys.argv:
+                    with open(REVIEWED, "a") as d:
+                        d.write(name + "\n")
                 done.add(name)
                 game.update(box[0] for box in box_list)
                 prev, prev_name, prev_image = [list(box) for box in box_list], name, image
@@ -446,7 +454,7 @@ def main():
                 break
         if keycode == ord("q"):
             break
-    if "--check" in sys.argv:
+    if "--check" in sys.argv or "--review" in sys.argv:
         print(f"Grid check: {managed} images, {z['boxes']} boxes. Missing: {z['added']}, wrong: {z['removed']}, wrong name: {z['renamed']}")
     print(f"This session: {managed} images by hand, {accepted - accepted // SAMPLE} auto-accepted, in {(time.time() - start) / 60:.0f} min, {len(done)} checked in total")
 
