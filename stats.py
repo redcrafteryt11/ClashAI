@@ -8,22 +8,25 @@ from crki.deck import NAME, file
 from crki.vision.card_names import readable
 
 TARGET = Path("data/stats.html").resolve()
-B, H = 640, 240
-L, R, O, U = 46, 16, 16, 34
+B, H = 560, 170
+L, R, O, U = 40, 10, 14, 26
 COLORS = {"blue": "#5b9cf5", "green": "#4fc27a", "red": "#e5604f", "yellow": "#e9b949", "purple": "#a67cf0", "gray": "#6b7280"}
 
 STYLE = """
 *{box-sizing:border-box}body{margin:0;background:#0f1115;color:#e6e8eb;font-family:Segoe UI,Roboto,sans-serif}
-.head{padding:28px 36px 8px}.head h1{margin:0;font-size:24px;font-weight:600}.head p{margin:6px 0 0;color:#8b929c;font-size:13px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;padding:16px 36px}
-.tile{background:#171a21;border:1px solid #232733;border-radius:12px;padding:16px 18px}
-.tile b{display:block;font-size:26px;font-weight:600}.tile span{color:#8b929c;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:16px;padding:8px 36px 36px}
-.card{background:#171a21;border:1px solid #232733;border-radius:12px;padding:18px 20px}
-.card h2{margin:0 0 2px;font-size:15px;font-weight:600}.card .info{color:#8b929c;font-size:12px;margin:0 0 10px}
-.legend span{font-size:12px;color:#b9bec6;margin-right:14px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.empty{color:#6b7280;font-size:13px;padding:40px 0;text-align:center}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid #232733;text-align:left}th{color:#8b929c;font-weight:500}
+.head{padding:18px 24px 4px;display:flex;align-items:baseline;gap:14px}.head h1{margin:0;font-size:20px;font-weight:600}.head p{margin:0;color:#8b929c;font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:10px 24px}
+.tile{background:#171a21;border:1px solid #232733;border-radius:10px;padding:10px 14px}
+.tile b{display:block;font-size:20px;font-weight:600}.tile span{color:#8b929c;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:10px;padding:4px 24px 24px;align-items:start}
+.card{background:#171a21;border:1px solid #232733;border-radius:10px;padding:12px 14px}
+.card h2{margin:0;font-size:14px;font-weight:600}.card .info{color:#8b929c;font-size:11px;margin:2px 0 6px}
+.legend span{font-size:11px;color:#b9bec6;margin-right:12px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.empty{color:#6b7280;font-size:12px;padding:24px 0;text-align:center}
+.row{display:grid;grid-template-columns:120px 1fr 52px;align-items:center;gap:8px;font-size:12px;margin:5px 0}.row span{color:#b9bec6}.row em{font-style:normal;text-align:right;color:#e6e8eb}
+.bar{height:10px;background:#232733;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:5px}
+.sub{color:#8b929c;font-size:11px;margin:10px 0 2px;text-transform:uppercase;letter-spacing:.04em}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:4px 4px;border-bottom:1px solid #232733;text-align:left}th{color:#8b929c;font-weight:500}
 svg text{fill:#8b929c;font-size:11px}
 """
 
@@ -89,6 +92,11 @@ def bars(groups, rows):
     return f'<svg viewBox="0 0 {B} {H}" width="100%">{"".join(svg)}</svg>'
 
 
+def hbars(items, color, text=lambda w: f"{w:.0%}"):
+    top = max((w for _, w in items), default=0) or 1
+    return "".join(f'<div class="row"><span>{escape(n)}</span><div class="bar"><i style="width:{w / top * 100:.1f}%;background:{COLORS[color]}"></i></div><em>{escape(text(w))}</em></div>' for n, w in items)
+
+
 def card(caption, info, content, put=""):
     return f'<div class="card"><h2>{escape(caption)}</h2><p class="info">{escape(info)}</p>{put}{content}</div>'
 
@@ -137,19 +145,17 @@ def create():
               legend([("Win rate", "blue"), ("Win", "green"), ("Loss", "red"), ("Unclear", "gray")])),
         card("Detection models", "Share of correctly detected units (mAP50). Green arena from Kaggle 2 on with a stricter test set", bars([m["name"] for m in models], [("Your arena", "yellow", [m["arena50"] for m in models]), ("Green arena", "green", [m.get("green50") for m in models])]),
               legend([("Your arena", "yellow"), ("Green arena", "green")])),
-        card("Brain after each training", "How often it matches the card or position of a real player", lines([("correct card", "blue", [v["card"] for v in brain]), ("position within 1 tile", "purple", [v["pos"] for v in brain])], lambda i: f"T{i + 1}"),
-              legend([("correct card", "blue"), ("position within 1 tile", "purple")])),
         card("Own moves per game", "How active the bot plays", lines([("Moves", "green", [sum(z["side"] == 0 for z in s["moves"]) for s in games])], lambda i: str(i + 1), maximum=max([40] + [sum(z["side"] == 0 for z in s["moves"]) for s in games]), percent=False)),
+        card("Brain after each training", "How often it matches the card or position of a real player", lines([("correct card", "blue", [v["card"] for v in brain]), ("position within 1 tile", "purple", [v["pos"] for v in brain])], lambda i: f"T{i + 1}"),
+              legend([("correct card", "blue"), ("position within 1 tile", "purple")])) if len(brain) > 1 else
+        card("Brain", "How often it matches a real player, after the last training", hbars([("Correct card", brain[-1]["card"]), ("Position ±1 tile", brain[-1]["pos"])], "blue") if brain else '<div class="empty">No data yet</div>'),
     ]
     tokens = load_one("data/tokens.json", [])
     if tokens:
         last = tokens[-1]
-        names = list(last["groups"])
-        info = f"Session {last['date']}: {last['requests']} requests, about {weighted(last) / 1e6:.1f} M weighted tokens. Only counted since the last summary"
-        parts.append(card("Claude tokens: where they went", info, bars(names, [("Share", "purple", [last["groups"][n] for n in names])])))
-        if len(tokens) > 1:
-            top = max(weighted(t) for t in tokens) / 1e6
-            parts.append(card("Claude tokens per session", "Weighted tokens in millions", lines([("Tokens", "purple", [weighted(t) / 1e6 for t in tokens])], lambda i: tokens[i]["date"][5:], maximum=top * 1.1, percent=False)))
+        share = hbars(list(last["groups"].items()), "purple")
+        sessions = hbars([(f"{t['date'][5:]} · {t['requests']} req", weighted(t) / 1e6) for t in tokens[-8:]], "blue", lambda w: f"{w:.1f} M")
+        parts.append(card("Claude tokens", "Weighted tokens, only counted since the last summary of each chat", f'<div class="sub">Last session</div>{share}<div class="sub">Per session</div>{sessions}'))
     if timings:
         text_lines = "".join(f"<tr><td>{escape(readable(k))}</td><td>{v['median']:.2f} s</td><td>{v['p10']:.2f} – {v['p90']:.2f} s</td><td>{v['count']}</td></tr>" for k, v in sorted(timings.items()))
         parts.append(card("Measured deploy times", "From calibrate.py", f"<table><tr><th>Card</th><th>Median</th><th>Range</th><th>Samples</th></tr>{text_lines}</table>"))
