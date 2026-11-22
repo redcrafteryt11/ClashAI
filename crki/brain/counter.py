@@ -260,6 +260,8 @@ def ambush(state, raw):
 
 
 def counter_move(state, tracks, answered, raw=()):
+    if _giant and any(e.own and e.name == "Giant" for e in state.units):
+        _giant["seen"] = time.time()
     if move := ambush(state, raw) or siege(state, raw) or (NAME == "giant_gy" and arrows(state, raw, tracks)):
         return move
     move = _table(state, tracks, answered) if NAME == "giant_gy" else _defend(state, tracks, answered)
@@ -267,10 +269,11 @@ def counter_move(state, tracks, answered, raw=()):
 
 
 _giant = {}
+GIANT_LOST = 5.0
 
 
 def giant_placed(x, y):
-    _giant.update(x=x, y=y, t=time.time())
+    _giant.update(x=x, y=y, t=time.time(), seen=time.time())
 
 
 def _giant_at_tower(state):
@@ -279,6 +282,8 @@ def _giant_at_tower(state):
         return None
     if giant_unit:
         return giant_unit.x
+    if time.time() - _giant.get("seen", _giant["t"]) > GIANT_LOST:
+        return None
     elapsed = time.time() - _giant["t"]
     arrival = max(_giant["y"] - 10.0, 0.0) / 0.75 + 1.0
     if arrival <= elapsed <= arrival + 8.0:
