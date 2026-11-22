@@ -23,6 +23,8 @@ def batch_size():
 def detect(name, image, suggestion, phantoms):
     saved = [[*box, 0.5] for box in load_one(name)]
     new = suggestion.box_list(image, name)
+    if "--last" in sys.argv:
+        return [[*box[:5], 1.0] for box in saved], [m for m in new or [] if not any(iou(g, m) > 0.3 for g in saved)]
     if new is None:
         return saved
     new = [m for m in new if not is_phantom(m, phantoms)]
@@ -51,16 +53,19 @@ def load_batch(names, suggestion, phantoms):
         if image is None:
             continue
         boxes = detect(name, image, suggestion, phantoms)
+        kept, boxes = boxes if isinstance(boxes, tuple) else ([], boxes)
         if not boxes:
             continue
         images.append(name)
-        items += [{"name": name, "box": box, "cls": box[0], "gone": False, "tile": tile(image, box)} for box in boxes]
+        items += [{"name": name, "box": box, "cls": box[0], "gone": False, "hidden": True} for box in kept]
+        items += [{"name": name, "box": box, "cls": box[0], "gone": bool(kept) or "--last" in sys.argv, "tile": tile(image, box)} for box in boxes]
         if i % 50 == 49:
             print(f"  {i + 1}/{len(names)}")
     return items, images
 
 
 def pages(items):
+    items = [it for it in items if not it.get("hidden")]
     unsure = {}
     for it in items:
         unsure[it["cls"]] = unsure.get(it["cls"], 0) + (it["box"][5] < AUTO_CONF)
@@ -107,7 +112,7 @@ def save(items, images, flagged, phantoms):
                 continue
             own = [it for it in items if it["name"] == name]
             for it in own:
-                if it["gone"] and 0 < it["box"][5] < 1 and it["cls"] == it["box"][0]:
+                if it["gone"] and "--last" not in sys.argv and 0 < it["box"][5] < 1 and it["cls"] == it["box"][0]:
                     d.write(f"{it['box'][0]} {it['box'][1]:.4f} {it['box'][2]:.4f}\n")
                     phantoms.append(tuple(it["box"][:3]))
             store(name, [[it["cls"], *it["box"][1:5]] for it in own if not it["gone"]])
