@@ -54,6 +54,7 @@ GERMAN = {
     "pfeilgoblin": "dart_goblin", "speergoblin": "spear_goblin", "goblins": "goblin", "lakai": "minion", "lakaien": "minion",
     "heilerin": "battle_healer", "healer": "battle_healer", "royal_guard": "royal_guardian", "royale_guard": "royal_guardian",
     "rekrut": "royal_recruit", "barbar": "barbarian", "barbaren": "barbarian", "fledermaus": "bat", "holzfaeller": "lumberjack",
+    "goblinstein_monster": "goblinstein_monster", "monster": "goblinstein_monster", "doktor": "goblinstein_doctor", "doctor": "goblinstein_doctor",
     "henker": "executioner", "bowler": "bowler", "drachen": "baby_dragon", "golem": "golem", "elixiergolem": "elixir_golem_large",
 }
 
