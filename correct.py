@@ -110,6 +110,14 @@ def iou(a, c):
     return cut / max(a[3] * a[4] + c[3] * c[4] - cut, 1e-9)
 
 
+def dedupe(boxes):
+    kept = []
+    for box in sorted(boxes, key=lambda z: -z[5]):
+        if not any(iou(box, k) > (0.5 if box[0] == k[0] else 0.8) for k in kept):
+            kept.append(box)
+    return kept
+
+
 class Suggestion:
     def __init__(self):
         self.e = None
@@ -123,7 +131,7 @@ class Suggestion:
     def box_list(self, image, name=None):
         taught = TEACHER / f"{name}.txt"
         if name and taught.exists():
-            return [[int(v[0]), *map(float, v[1:6])] for v in (line.split() for line in taught.read_text().splitlines()) if len(v) == 6]
+            return dedupe([[int(v[0]), *map(float, v[1:6])] for v in (line.split() for line in taught.read_text().splitlines()) if len(v) == 6])
         if not self.e:
             return None
         x, f, left, top_pad = self.e._prepare(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
@@ -133,7 +141,7 @@ class Suggestion:
         for l, o, r, u, s, k in pred[pred[:, 4] > MIN_SUGGESTION]:
             x0, y0, x1, y1 = (l - left) / f, (o - top_pad) / f, (r - left) / f, (u - top_pad) / f
             outp.append([int(k), (x0 + x1) / 2 / b, (y0 + y1) / 2 / h, (x1 - x0) / b, (y1 - y0) / h, float(s)])
-        return outp
+        return dedupe(outp)
 
 
 def follow(box, old_image, image):
