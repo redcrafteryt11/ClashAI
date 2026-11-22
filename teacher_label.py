@@ -21,7 +21,12 @@ def main():
     TEACHER.mkdir(exist_ok=True)
     checked = set((FOLDER / "checked.txt").read_text().split())
     redo = "--redo" in sys.argv
-    images = [p for p in sorted((FOLDER / "images").glob("*.jpg")) if p.stem.isdigit() and p.stem not in checked and not (TEST / p.name).exists() and (redo or not (TEACHER / f"{p.stem}.txt").exists())]
+    if "--all" in sys.argv:
+        names = [p.stem for p in sorted((FOLDER / "images").glob("*.jpg")) if p.stem.isdigit() and p.stem not in checked and not (TEST / p.name).exists()]
+    else:
+        from correct import select_pending
+        names = select_pending()[0]
+    images = [FOLDER / "images" / f"{n}.jpg" for n in names if redo or not (TEACHER / f"{n}.txt").exists()]
     print(f"Teacher labels {len(images)} images")
     model = YOLO(str(MODEL))
     for i in range(0, len(images), 32):
