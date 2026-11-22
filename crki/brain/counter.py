@@ -1,4 +1,4 @@
-from crki.brain.rules import Move, clamp_place
+from crki.brain.rules import GRAVEYARD_LEFT, GRAVEYARD_RIGHT, Move, clamp_place
 import time
 from crki.deck import NAME
 from crki.cards import all_cards
@@ -223,7 +223,7 @@ def graveyard(state):
     left = x < CENTER_X
     stands = state.tower_hp_left if left else state.tower_hp_right
     if stands:
-        return Move("Graveyard", *clamp_place(3.0 if left else 15.0, 6.0, True), "Graveyard on the tower")
+        return Move("Graveyard", *clamp_place(*(GRAVEYARD_LEFT if left else GRAVEYARD_RIGHT), True), "Graveyard on the tower")
     return Move("Graveyard", *clamp_place(CENTER_X, 2.0, True), "Graveyard on the king")
 
 

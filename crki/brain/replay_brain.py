@@ -4,7 +4,7 @@ from pathlib import Path
 import torch
 
 torch.set_num_threads(2)
-from crki.brain.rules import Move, clamp_place
+from crki.brain.rules import GRAVEYARD_LEFT, GRAVEYARD_RIGHT, Move, clamp_place
 from crki.cards import all_cards
 from crki.deck import DECK as DECK_INFO, file
 from crki.replay.features import WIDTH, DECK, COST, features, load_vocab
@@ -130,7 +130,7 @@ class ReplayDecider:
         tile = int(pos.argmax())
         x, y = tile % WIDTH + 0.5, tile // WIDTH + 0.5
         if card == "graveyard":
-            x, y = (3.0 if x < 9 else 15.0), 6.0
+            x, y = GRAVEYARD_LEFT if x < 9 else GRAVEYARD_RIGHT
         elif card in TARGET_SPELLS:
             x, y = goal(card, state)
         elif card == "hog-rider":
