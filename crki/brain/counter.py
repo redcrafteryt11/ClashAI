@@ -110,6 +110,85 @@ ALL_PLANS = {
 PLANS = ALL_PLANS[NAME]
 
 
+FAST_JUMP = {"HogRider", "RamRider", "BattleRam", "RoyalHogs"}
+
+
+def _lane(x):
+    return -1 if x < CENTER_X else 1
+
+
+def _tesla(s, t, start):
+    x, y = s.soon(t)
+    if y < start or s.unit.y > 22.0:
+        return None
+    side = _lane(x)
+    if s.unit.name in FAST_JUMP:
+        return CENTER_X + side * 1.0, 21.0
+    return CENTER_X + side * 0.5, 20.0
+
+
+def _bowler_line(s, t, start):
+    x, y = s.soon(t)
+    if y < start:
+        return None
+    return min(max(x, 6.5), 11.5), min(max(y + 3.0, 21.5), 24.5)
+
+
+def _witch_back(s, t, start):
+    x, y = s.soon(t)
+    if y < start:
+        return None
+    return CENTER_X + _lane(x) * 3.0, 26.0
+
+
+def _guards(s, t, start):
+    x, y = s.soon(t)
+    if y < start or s.unit.name in SPLASH:
+        return None
+    return x, max(17.5, y + 0.5)
+
+
+def _cast(s, t, start):
+    if not s.confident(t):
+        return None
+    x, y = s.soon(t)
+    if y < start:
+        return None
+    return x, before_tower(x, y, s.unit.y)
+
+
+MODES = {"T": ("Tesla", _tesla), "B": ("Bowler", _bowler_line), "W": ("Witch", _witch_back), "G": ("SkeletonWarriors", _guards), "A": ("Arrows", _cast), "S": ("Snowball", _cast)}
+COUNTERS = {
+    "HogRider": ("TG", 15.5), "RamRider": ("TG", 15.5), "BattleRam": ("TB", 16.0), "Golem": ("TB", 16.5),
+    "Giant": ("TB", 16.5), "RoyalGiant": ("TB", 16.0), "ElectroGiant": ("TB", 16.5), "GoblinGiant": ("TW", 16.5),
+    "Balloon": ("TW", 16.0), "LavaHound": ("WT", 17.0), "RoyalHogs": ("BG", 17.0), "Wallbreakers": ("GA", 16.5),
+    "AngryBarbarians": ("BG", 17.0), "Barbarians": ("BW", 17.5), "Pekka": ("GB", 17.0), "MiniPekka": ("GB", 17.5),
+    "MegaKnight": ("BW", 17.0), "Prince": ("GS", 16.5), "DarkPrince": ("BW", 17.5), "Valkyrie": ("BW", 17.5),
+    "Knight": ("GB", 17.5), "IceGolemite": ("GB", 17.5),
+    "Musketeer": ("BW", 15.0), "Wizard": ("BW", 15.0), "IceWizard": ("BW", 15.0), "ElectroWizard": ("BG", 15.0),
+    "Witch": ("BW", 15.0), "AxeMan": ("BW", 15.0), "Hunter": ("BG", 16.0), "Firecracker": ("AB", 14.0),
+    "Princess": ("AS", 12.0), "Archer": ("AB", 15.0), "BlowdartGoblin": ("AS", 13.0), "ZapMachine": ("SB", 15.0),
+    "Bowler": ("WB", 15.0), "RoyalRecruits": ("BW", 17.0),
+    "BabyDragon": ("WT", 16.5), "ElectroDragon": ("WT", 16.5), "InfernoDragon": ("SW", 16.5), "SkeletonDragons": ("WT", 16.5),
+    "MegaMinion": ("WT", 16.5), "Minions": ("AW", 16.0), "MinionHorde": ("AW", 15.5), "Bats": ("AS", 16.0),
+    "SkeletonArmy": ("AB", 17.0), "GoblinGang": ("AB", 17.0), "Goblins": ("AG", 17.5), "SpearGoblins": ("AW", 16.0),
+}
+
+
+def _table(state, tracks, answered):
+    for s in sorted(tracks, key=lambda s: -s.unit.y):
+        if s.id in answered or s.unit.name not in COUNTERS:
+            continue
+        modes, start = COUNTERS[s.unit.name]
+        for mode in modes:
+            card, place = MODES[mode]
+            if not _ready(state, card) or not (p := place(s, time_to_effect(card, s.unit.x, s.unit.y), start)):
+                continue
+            answered.add(s.id, time_to_effect(card) + 1.0)
+            return Move(card, *clamp_place(*p, all_cards()[card].spell), f"Counter: {card} vs {s.unit.name}", s.id)
+    return None
+
+
 def _alone(s, tracks):
     return all(o is s or o.unit.y < 10 or abs(o.unit.x - s.unit.x) + abs(o.unit.y - s.unit.y) > ALONE for o in tracks)
 
@@ -183,7 +262,7 @@ def ambush(state, raw):
 def counter_move(state, tracks, answered, raw=()):
     if move := ambush(state, raw) or siege(state, raw) or (NAME == "giant_gy" and arrows(state, raw, tracks)):
         return move
-    move = _defend(state, tracks, answered)
+    move = _table(state, tracks, answered) if NAME == "giant_gy" else _defend(state, tracks, answered)
     return move or graveyard(state)
 
 
