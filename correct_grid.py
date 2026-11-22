@@ -125,7 +125,7 @@ def save(items, images, flagged, phantoms):
 def review(items, images, fast, start, managed):
     book = pages(items)
     z = {"mouse": (0, 0), "search": None, "click": None}
-    history, flagged, nr = [], set(), 0
+    history, flagged, nr, top = [], set(), 0, 0
 
     def mouse(event, px, py, flags, _):
         z["mouse"] = (px, py)
@@ -197,10 +197,13 @@ def review(items, images, fast, start, managed):
             if nr + 1 == len(book):
                 return flagged, False
             nr += 1
+            top = max(top, nr)
         elif key == 8 and nr > 0:
             nr -= 1
         elif key == ord("q"):
-            return flagged, True
+            unseen = {it["name"] for page in book[top + 1:] for it in page[1]}
+            print(f"{len(unseen)} images not reached yet, they stay open")
+            return flagged | unseen, True
 
 
 def run():
@@ -221,7 +224,7 @@ def run():
             continue
         flagged, stop = review(items, images, fast, start, managed)
         managed += save(items, images, flagged, phantoms)
-        print(f"Saved, {managed} images in {(time.time() - start) / 60:.0f} min, {len(flagged)} left for normal mode")
+        print(f"Saved, {managed} images in {(time.time() - start) / 60:.0f} min, {len(flagged)} not saved")
         if stop:
             break
     cv2.destroyAllWindows()
