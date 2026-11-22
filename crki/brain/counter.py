@@ -17,6 +17,7 @@ AIR_TANK = {"Balloon", "LavaHound"}
 AIR_SPLASH = {"BabyDragon", "ElectroDragon", "InfernoDragon", "MegaMinion", "Phoenix"}
 SPLASH = {n for n, k in all_cards().items() if k.splash and k.reach < 2 and not k.spell and not k.building}
 RANGED = {"Wizard", "Musketeer", "Hunter", "AxeMan", "EliteArcher", "BlowdartGoblin", "Firecracker", "IceWizard", "ElectroWizard", "Witch", "Princess", "Archer", "Bowler"}
+HEAVY_GROUND = {"Pekka", "AngryBarbarians", "Barbarians", "RoyalRecruits", "GiantSkeleton"}
 ARROW_TARGETS = {"Princess", "BlowdartGoblin", "Firecracker", "Archer", "SpearGoblins", "Minions"}
 
 
@@ -69,6 +70,13 @@ def _behind_tower(s, t):
     return (CENTER_X - 3.0 if x < CENTER_X else CENTER_X + 3.0), 26.0
 
 
+def _bowler(s, t):
+    x, y = s.soon(t)
+    if y < 14.0:
+        return None
+    return CENTER_X + (-2.5 if x < CENTER_X else 2.5), min(max(y + 3.0, 21.5), 23.5)
+
+
 def _on_top_safe(s, t):
     if s.unit.name in SPLASH:
         return None
@@ -89,6 +97,7 @@ ALL_PLANS = {
     ),
     "giant_gy": (
         ({"Valkyrie", "DarkPrince", "SkeletonKing", "MegaKnight", "Bowler"}, (("Tesla", _building_spot), ("Witch", _behind_tower))),
+        (HEAVY_GROUND, (("Bowler", _bowler), ("Tesla", _building_spot), ("SkeletonWarriors", _on_top_safe))),
         (KITE - {"Valkyrie", "DarkPrince"}, (("SkeletonWarriors", _on_top_safe), ("Tesla", _building_spot))),
         (RANGED - {"Bowler"}, (("SkeletonWarriors", _on_top), ("Witch", _behind_tower))),
         (BUILDING_TARGETERS - AIR_TANK, (("Tesla", _building_spot), ("SkeletonWarriors", _on_top))),

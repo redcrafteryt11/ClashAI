@@ -15,6 +15,7 @@ from crki.emulator.gpg import Emulator
 from crki.emulator.mouse import Mouse
 from crki.brain.general import decide, defend
 from crki.brain.counter import graveyard_reserved, giant_placed, counter_move
+from crki.brain.plan import FULL, adjust, idle
 from crki.brain.spell import verify as check_spell
 from crki.brain.replay_brain import MODEL, ReplayDecider
 from crki.brain.rules import State
@@ -264,7 +265,9 @@ def main():
                     danger = any(not e.own and e.name in all_cards() and all_cards()[e.name].targets_buildings and e.y >= 12 for e in units)
                     emergency = defend(state)
                     across = any(not e.own and e.y >= 17 for e in units)
-                    move = emergency if emergency and (danger or across) else replay.decide(state, game_time, offense=not danger)
+                    move = emergency if emergency and (danger or across) else adjust(replay.decide(state, game_time, offense=not danger), state)
+                    if not move and state.elixir >= FULL:
+                        move = idle(state)
                 else:
                     move = decide(state)
                 if move and move.reason.startswith("Replay") and move.card == "Graveyard":
