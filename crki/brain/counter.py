@@ -263,7 +263,7 @@ def ambush(state, raw):
 def counter_move(state, tracks, answered, raw=()):
     if _giant and any(e.own and e.name == "Giant" for e in state.units):
         _giant["seen"] = time.time()
-    if move := ambush(state, raw) or siege(state, raw) or (NAME == "giant_gy" and arrows(state, raw, tracks)):
+    if move := ambush(state, raw) or siege(state, raw) or last_stand(state) or (NAME == "giant_gy" and arrows(state, raw, tracks)):
         return move
     move = _table(state, tracks, answered) if NAME == "giant_gy" else _defend(state, tracks, answered)
     return move or graveyard(state)
@@ -271,6 +271,19 @@ def counter_move(state, tracks, answered, raw=()):
 
 _giant = {}
 GIANT_LOST = 5.0
+LOW_TOWER = 0.04
+
+
+def last_stand(state):
+    if not _ready(state, "Giant") or time.time() - _last.get("last_stand", 0) < 15.0:
+        return None
+    for side, hp in enumerate(state.own_hp):
+        lane = (lambda x: x < CENTER_X) if side == 0 else (lambda x: x >= CENTER_X)
+        if hp > LOW_TOWER or not any(not e.own and not e.spell and e.y >= 16.0 and lane(e.x) for e in state.units):
+            continue
+        _last["last_stand"] = time.time()
+        return Move("Giant", *clamp_place(14.5 if side == 0 else 3.5, 17.5), f"Tower almost dead ({hp:.0%}), Giant on the other side")
+    return None
 
 
 def giant_placed(x, y):

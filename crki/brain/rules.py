@@ -35,6 +35,7 @@ class State:
     units: list = field(default_factory=list)
     tower_hp_left: int = 1
     tower_hp_right: int = 1
+    own_hp: tuple = (1.0, 1.0)
 
 
 @dataclass(frozen=True)

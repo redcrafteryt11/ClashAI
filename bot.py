@@ -42,6 +42,19 @@ def tower_bars(image):
     return scores
 
 
+def own_tower_hp(image):
+    hp = []
+    for x0, x1 in ((120, 194), (435, 509)):
+        a = image[652:676, x0:x1].astype(int)
+        r, g, b = a[:, :, 2], a[:, :, 1], a[:, :, 0]
+        fill = (b > 185) & (g > 145) & (r < 135)
+        empty = (b > 80) & (b < 120) & (g > 58) & (g < 88) & (r > 35) & (r < 75)
+        best = max(range(a.shape[0] - 4), key=lambda y: empty[y:y + 5].sum())
+        n = int((fill[best:best + 5].sum(axis=0) >= 3).sum()), int((empty[best:best + 5].sum(axis=0) >= 3).sum())
+        hp.append(n[0] / (n[0] + n[1]) if n[0] + n[1] >= 35 else 1.0)
+    return hp
+
+
 def is_bogus(e):
     if e.own or e.name not in all_cards():
         return False
@@ -258,7 +271,7 @@ def main():
                         empty[i] = frame_time
                     elif frame_time - empty[i] > 3.0:
                         gone[i] = True
-                state = State(elix, [k[0] for k in cards if k[2]], z["enemy"], units, 0 if gone[0] else 1, 0 if gone[1] else 1)
+                state = State(elix, [k[0] for k in cards if k[2]], z["enemy"], units, 0 if gone[0] else 1, 0 if gone[1] else 1, tuple(own_tower_hp(image)))
                 move = counter_move(state, stable, answered, raw_units)
                 if move:
                     pass
