@@ -19,6 +19,7 @@ SAMPLE = 10
 AUTO_ACCEPTED = FOLDER / "auto_accepted.txt"
 PHANTOMS = FOLDER / "phantoms.txt"
 TEACHER = FOLDER / "teacher"
+GRID_LOG = FOLDER / "grid_checked.txt"
 AUTO_CONF = 0.9
 PHANTOM_HITS = 3
 PHANTOM_RADIUS = 0.025
@@ -209,6 +210,10 @@ def hardest_first(pending, suggestion):
 
 def select_pending():
     done = set(CHECKED.read_text().split()) if CHECKED.exists() else set()
+    if "--check" in sys.argv:
+        grid = list(dict.fromkeys(GRID_LOG.read_text().split()))
+        sample = random.sample(grid, min(int(sys.argv[sys.argv.index("--check") + 1]), len(grid)))
+        return sample, done, len(sample)
     recent = int(sys.argv[sys.argv.index("--last") + 1]) if "--last" in sys.argv else 0
     if recent:
         row = list(dict.fromkeys(CHECKED.read_text().split()))[-recent:]
@@ -259,7 +264,7 @@ def main():
     print("With --auto-accept, confident images pass automatically")
     sizes, phantoms = box_sizes(), load_phantoms()
     cv2.namedWindow(WINDOW)
-    z = {"mouse": (0, 0), "mode": None, "new": None, "search": None, "adopt": "--no-prev" not in sys.argv}
+    z = {"mouse": (0, 0), "mode": None, "new": None, "search": None, "adopt": "--no-prev" not in sys.argv, "added": 0, "removed": 0, "renamed": 0, "boxes": 0}
     recent, prev, prev_name, prev_image, game = None, None, None, None, Counter()
     start, managed, accepted = time.time(), 0, 0
     auto_accept = "--auto-accept" in sys.argv
@@ -277,6 +282,7 @@ def main():
             game = Counter()
         if recent:
             box_list = [[*box, 1.0] for box in load_one(name)]
+            z["boxes"] += len(box_list)
         else:
             box_list = prepare(name, suggestion, image, prev if z["adopt"] and close and int(name) - int(prev_name) < ADOPT else None, prev_image, phantoms)
         if auto_accept and not recent and confident(box_list, prev if close and int(name) - int(prev_name) < ADOPT else None):
@@ -337,6 +343,7 @@ def main():
                 if i is not None:
                     history.append([list(x) for x in box_list])
                     gone = box_list.pop(i)
+                    z["removed"] += 1
                     if 0 < gone[5] < 1:
                         phantoms.append((gone[0], gone[1], gone[2]))
                         with open(PHANTOMS, "a") as d:
@@ -354,7 +361,9 @@ def main():
                     w, hh = sizes.get(k, DEFAULT_SIZE)
                 box_list.append([k, x, y, w, hh, 1.0])
                 z["new"] = None
+                z["added"] += 1
             elif (i := under(*z["mouse"])) is not None:
+                z["renamed"] += box_list[i][0] != k
                 box_list[i][0], box_list[i][5] = k, 1.0
             z["search"] = None
 
@@ -437,6 +446,8 @@ def main():
                 break
         if keycode == ord("q"):
             break
+    if "--check" in sys.argv:
+        print(f"Grid check: {managed} images, {z['boxes']} boxes. Missing: {z['added']}, wrong: {z['removed']}, wrong name: {z['renamed']}")
     print(f"This session: {managed} images by hand, {accepted - accepted // SAMPLE} auto-accepted, in {(time.time() - start) / 60:.0f} min, {len(done)} checked in total")
 
 

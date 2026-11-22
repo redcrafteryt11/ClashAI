@@ -2,7 +2,7 @@ import sys
 import time
 import cv2
 import numpy as np
-from correct import AUTO_CONF, FOLDER, NAMES, PHANTOMS, Suggestion, color, find, hardest_first, iou, is_phantom, load_one, load_phantoms, quick_classes, select_pending, store
+from correct import AUTO_CONF, FOLDER, GRID_LOG, NAMES, PHANTOMS, Suggestion, color, find, hardest_first, iou, is_phantom, load_one, load_phantoms, quick_classes, select_pending, store
 
 WINDOW = "Grid"
 TILE = 100
@@ -116,6 +116,8 @@ def save(items, images, flagged, phantoms):
                     d.write(f"{it['box'][0]} {it['box'][1]:.4f} {it['box'][2]:.4f}\n")
                     phantoms.append(tuple(it["box"][:3]))
             store(name, [[it["cls"], *it["box"][1:5]] for it in own if not it["gone"]])
+            with open(GRID_LOG, "a") as g:
+                g.write(name + "\n")
             stored += 1
     return stored
 
