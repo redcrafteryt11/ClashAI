@@ -404,6 +404,9 @@ def main():
                 cv2.putText(panel, "Enter = first, Esc = close", (8, 314 + 9 * 20), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (150, 150, 150), 1)
             for j, (t, c) in enumerate((("confident", color(0.9)), ("unsure", color(0.5)), ("very unsure", color(0.2)), ("from previous image", color(-1)))):
                 cv2.putText(panel, t, (8, h - 90 + j * 20), cv2.FONT_HERSHEY_SIMPLEX, 0.45, c, 1)
+            per = z["added"] / max(managed, 1)
+            for j, t in enumerate((f"Drawn: {z['added']} ({per:.1f}/image)", f"Deleted: {z['removed']}", f"Renamed: {z['renamed']}")):
+                cv2.putText(panel, t, (8, h - 160 + j * 20), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 200, 120), 1)
             cv2.imshow(WINDOW, np.hstack([display, panel]))
             keycode = cv2.waitKey(15) & 0xFF
             if keycode == 255:
@@ -454,6 +457,9 @@ def main():
                 break
         if keycode == ord("q"):
             break
+    with open(FOLDER / "correct_log.csv", "a") as d:
+        d.write(f"{time.strftime('%Y-%m-%d %H:%M')},{' '.join(a for a in sys.argv[1:] if a.startswith('--'))},{managed},{z['added']},{z['removed']},{z['renamed']},{(time.time() - start) / 60:.1f}\n")
+    print(f"Boxes: {z['added']} drawn, {z['removed']} deleted, {z['renamed']} renamed")
     if "--check" in sys.argv or "--review" in sys.argv:
         print(f"Grid check: {managed} images, {z['boxes']} boxes. Missing: {z['added']}, wrong: {z['removed']}, wrong name: {z['renamed']}")
     print(f"This session: {managed} images by hand, {accepted - accepted // SAMPLE} auto-accepted, in {(time.time() - start) / 60:.0f} min, {len(done)} checked in total")
