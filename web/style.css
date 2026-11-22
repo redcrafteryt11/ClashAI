@@ -256,3 +256,12 @@ p { margin: 0; }
   .reveal { opacity: 1; transform: none; }
   html { scroll-behavior: auto; }
 }
+
+.bench { display: flex; flex-direction: column; gap: 10px; }
+.bench h3 { margin: 24px 0 0; font-family: var(--font-head); font-size: 24px; }
+.bench p { margin: 0; color: var(--text-2); max-width: 640px; }
+.bench-head, .bench-row { display: grid; grid-template-columns: minmax(160px, 1.4fr) repeat(3, 1fr); gap: 12px; align-items: center; }
+.bench-head span { color: var(--text-3); font-size: 13px; }
+.bench-row { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.bench-cell { position: relative; padding: 4px 8px; border-radius: 6px; background: linear-gradient(90deg, rgba(242, 179, 61, 0.35) calc(var(--v) * 1%), var(--surface-2) 0); font-family: var(--font-mono); font-size: 13px; }
+.bench[hidden] { display: none; }

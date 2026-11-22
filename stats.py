@@ -28,7 +28,41 @@ STYLE = """
 .sub{color:#8b929c;font-size:11px;margin:10px 0 2px;text-transform:uppercase;letter-spacing:.04em}
 table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:4px 4px;border-bottom:1px solid #232733;text-align:left}th{color:#8b929c;font-weight:500}
 svg text{fill:#8b929c;font-size:11px}
+.tabs{display:flex;gap:6px;padding:6px 24px 0}.tabs a{color:#8b929c;text-decoration:none;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid transparent}
+.tabs a.on{color:#e6e8eb;background:#171a21;border-color:#232733}.wide{grid-column:1/-1}
+.heat td{text-align:center;font-family:Consolas,monospace}.heat td:first-child{text-align:left;font-family:inherit}
 """
+SCRIPT = "<script>function show(){var t=location.hash.slice(1)||'overview';document.querySelectorAll('.tab').forEach(function(e){e.style.display=e.id=='tab-'+t?'':'none'});document.querySelectorAll('.tabs a').forEach(function(a){a.classList.toggle('on',a.getAttribute('href')=='#'+t)})}addEventListener('hashchange',show);show()</script>"
+
+
+def heat(w):
+    return f'<td style="background:hsl({w * 120:.0f},45%,{18 + w * 10:.0f}%)">{w:.0%}</td>' if w is not None else "<td>–</td>"
+
+
+def benchmarks(models):
+    bench = load_one("data/model/benchmarks.json", [])
+    if not bench:
+        return '<div class="grid"><div class="card wide"><div class="empty">No benchmarks yet. Run py benchmark.py</div></div></div>'
+    named = [(m["name"], m["arena50"]) for m in models if m["name"] not in {e["name"] for e in bench}]
+    score = hbars(named + [(e["name"], e["map50"]) for e in bench], "yellow")
+    found = bars([e["short"] for e in bench], [("Finds units", "green", [e["recall"] for e in bench]), ("Boxes are real", "blue", [e["precision"] for e in bench])])
+    speed = hbars([(e["name"], e["ms"]) for e in bench], "purple", lambda w: f"{w:.0f} ms")
+    best = max(bench, key=lambda e: e["map50"])
+    hardest = hbars(sorted(best["classes"].items(), key=lambda c: c[1])[:12], "red")
+    classes = sorted({k for e in bench for k in e["classes"]}, key=lambda k: best["classes"].get(k, 0))
+    head = "".join(f"<th>{escape(e['short'])}</th>" for e in bench)
+    rows = "".join(f"<tr><td>{escape(k)}</td>{''.join(heat(e['classes'].get(k)) for e in bench)}</tr>" for k in classes)
+    key = "".join(f"<tr><td>{escape(e['short'])}</td><td>{escape(e['name'])}</td><td>{e['size']}</td><td>{'yes' if e['tta'] else 'no'}</td><td>{e['images']}</td><td>{e['date']}</td></tr>" for e in bench)
+    parts = [
+        card("Detection score (mAP50)", "All models on the same arena test images. Higher is better", score),
+        card("Finds units vs. ghosts", "Green: how many real units it finds. Blue: how many of its boxes are really there (fewer ghosts)", found, legend([("Finds units", "green"), ("Boxes are real", "blue")])),
+        card("Speed per image", "Only matters for the bot, the teacher may be slow", speed),
+        card(f"Hardest units for {best['name']}", "These get missed or confused most often", hardest),
+        f'<div class="card wide"><h2>Every unit, every model</h2><p class="info">Score per unit (mAP50), worst first. Red = often missed or confused</p><table class="heat"><tr><th>Unit</th>{head}</tr>{rows}</table></div>',
+        f'<div class="card wide"><h2>Benchmark runs</h2><p class="info">TTA = looks at each image several times (mirrored, scaled)</p><table><tr><th>Short</th><th>Model</th><th>Size</th><th>TTA</th><th>Images</th><th>Date</th></tr>{key}</table></div>',
+    ]
+    return f'<div class="grid">{"".join(parts)}</div>'
+
 
 
 def legend(entries):
@@ -165,7 +199,7 @@ def create():
     if timings:
         text_lines = "".join(f"<tr><td>{escape(readable(k))}</td><td>{v['median']:.2f} s</td><td>{v['p10']:.2f} – {v['p90']:.2f} s</td><td>{v['count']}</td></tr>" for k, v in sorted(timings.items()))
         parts.append(card("Measured deploy times", "From calibrate.py", f"<table><tr><th>Card</th><th>Median</th><th>Range</th><th>Samples</th></tr>{text_lines}</table>"))
-    TARGET.write_text(f'<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="10"><title>ClashRoyaleKI Stats</title><style>{STYLE}</style></head><body>{head}{tiles_html}<div class="grid">{"".join(parts)}</div></body></html>', encoding="utf-8")
+    TARGET.write_text(f'<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="10"><title>ClashRoyaleKI Stats</title><style>{STYLE}</style></head><body>{head}<nav class="tabs"><a href="#overview">Overview</a><a href="#benchmarks">Benchmarks</a></nav><section class="tab" id="tab-overview">{tiles_html}<div class="grid">{"".join(parts)}</div></section><section class="tab" id="tab-benchmarks">{benchmarks(models)}</section>{SCRIPT}</body></html>', encoding="utf-8")
 
 
 def main():

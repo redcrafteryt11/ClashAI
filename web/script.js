@@ -43,6 +43,26 @@ const tile = (m, i, kind) => {
 };
 models.done.forEach((m, i) => modelGrid.append(tile(m, i, i === models.done.length - 1 ? "active" : "done")));
 models.next.forEach((m, i) => modelGrid.append(tile(m, models.done.length + i, "future")));
+const bench = models.bench || [];
+if (bench.length) {
+  document.getElementById("bench").hidden = false;
+  const rows = document.getElementById("bench-rows");
+  const cell = (v) => {
+    const c = document.createElement("div");
+    c.className = "bench-cell";
+    c.style.setProperty("--v", v);
+    c.textContent = `${v} %`;
+    return c;
+  };
+  for (const b of bench) {
+    const row = document.createElement("div");
+    row.className = "bench-row";
+    const name = document.createElement("span");
+    name.textContent = b.name;
+    row.append(name, cell(b.score), cell(b.found), cell(b.real));
+    rows.append(row);
+  }
+}
 const latest = models.done.at(-1);
 if (latest) {
   document.getElementById("hero-nr").textContent = latest.nr;
