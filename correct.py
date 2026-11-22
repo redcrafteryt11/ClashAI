@@ -21,6 +21,7 @@ PHANTOMS = FOLDER / "phantoms.txt"
 TEACHER = FOLDER / "teacher"
 GRID_LOG = FOLDER / "grid_checked.txt"
 REVIEWED = FOLDER / "grid_reviewed.txt"
+SUSPECT = 0.35
 AUTO_CONF = 0.9
 PHANTOM_HITS = 3
 PHANTOM_RADIUS = 0.025
@@ -108,6 +109,30 @@ def iou(a, c):
     cx0, cy0, cx1, cy1 = c[1] - c[3] / 2, c[2] - c[4] / 2, c[1] + c[3] / 2, c[2] + c[4] / 2
     cut = max(0, min(ax1, cx1) - max(ax0, cx0)) * max(0, min(ay1, cy1) - max(ay0, cy0))
     return cut / max(a[3] * a[4] + c[3] * c[4] - cut, 1e-9)
+
+
+def suspects(image, saved, suggestion):
+    found = suggestion.box_list(image)
+    if found is None:
+        return None
+    return [m for m in found if m[5] >= SUSPECT and not any(iou(m, g) > 0.3 for g in saved)]
+
+
+def crowded(saved):
+    return any(iou(a, c) > 0.6 for i, a in enumerate(saved) for c in saved[i + 1:])
+
+
+def smart_review(pending, suggestion):
+    keep, passed = [], []
+    for name in pending:
+        image = cv2.imread(str(FOLDER / "images" / f"{name}.jpg"))
+        saved = load_one(name)
+        found = suspects(image, saved, suggestion) if image is not None else None
+        (keep if found is None or found or crowded(saved) else passed).append(name)
+    with open(REVIEWED, "a") as d:
+        d.write("".join(n + "\n" for n in passed))
+    print(f"Review: {len(passed)} images look complete and pass, {len(keep)} have a possible missing unit or double box")
+    return keep
 
 
 def dedupe(boxes):
@@ -268,6 +293,8 @@ def main():
     fast = quick_classes()
     pending, done, recent = select_pending()
     suggestion = Suggestion()
+    if "--review" in sys.argv and "--all" not in sys.argv:
+        pending = smart_review(pending, suggestion)
     if "--hard" in sys.argv and (suggestion.e or TEACHER.exists()):
         pending = hardest_first(pending, suggestion)
     print(f"{len(pending)} images open, {len(done)} already checked")
@@ -296,6 +323,8 @@ def main():
         if recent:
             box_list = [[*box, 1.0] for box in load_one(name)]
             z["boxes"] += len(box_list)
+            if "--review" in sys.argv:
+                box_list += suspects(image, box_list, suggestion) or []
         else:
             box_list = prepare(name, suggestion, image, prev if z["adopt"] and close and int(name) - int(prev_name) < ADOPT else None, prev_image, phantoms)
         if auto_accept and not recent and confident(box_list, prev if close and int(name) - int(prev_name) < ADOPT else None):
