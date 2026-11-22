@@ -6,6 +6,8 @@ FOLDER = Path("data/dataset")
 TEACHER = FOLDER / "teacher"
 MODEL = Path("data/model/teacher.pt")
 TEST = Path("data/arena_test/images")
+TTA = "--tta" in sys.argv
+SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 640
 
 
 def main():
@@ -13,8 +15,8 @@ def main():
         print(f"Missing {MODEL}: download best.pt of the teacher run from Kaggle and save it there")
         return
     if "--test" in sys.argv:
-        box = YOLO(str(MODEL)).val(data="data/training/arena.yaml", imgsz=640, device=0, verbose=False, plots=False).box
-        print(f"TEACHER arena: mAP50 {box.map50:.3f}, mAP50-95 {box.map:.3f} (Beryx 4: 0.588 / 0.416)")
+        box = YOLO(str(MODEL)).val(data="data/training/arena.yaml", imgsz=SIZE, augment=TTA, device=0, verbose=False, plots=False).box
+        print(f"TEACHER (size {SIZE}, tta {TTA}) arena: mAP50 {box.map50:.3f}, mAP50-95 {box.map:.3f} (Beryx 4: 0.588 / 0.416)")
         return
     TEACHER.mkdir(exist_ok=True)
     checked = set((FOLDER / "checked.txt").read_text().split())
@@ -24,7 +26,7 @@ def main():
     model = YOLO(str(MODEL))
     for i in range(0, len(images), 32):
         part = images[i:i + 32]
-        for path, result in zip(part, model.predict([str(p) for p in part], imgsz=640, conf=0.25, iou=0.6, device=0, verbose=False, half=True)):
+        for path, result in zip(part, model.predict([str(p) for p in part], imgsz=SIZE, augment=TTA, conf=0.25, iou=0.6, device=0, verbose=False, half=True)):
             rows = [f"{int(k)} {x:.5f} {y:.5f} {w:.5f} {h:.5f} {c:.3f}" for (x, y, w, h), k, c in zip(result.boxes.xywhn.tolist(), result.boxes.cls.tolist(), result.boxes.conf.tolist())]
             (TEACHER / f"{path.stem}.txt").write_text("\n".join(rows))
         print(f"  {min(i + 32, len(images))}/{len(images)}", end="\r")
