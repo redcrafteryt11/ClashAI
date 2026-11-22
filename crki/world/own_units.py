@@ -3,7 +3,7 @@ from dataclasses import replace
 
 RADIUS = 4.0
 SPAWNERS = {"Witch": ({"Skeletons"}, 3.5, None), "Graveyard": ({"Skeletons"}, 4.5, 11.0), "Tombstone": ({"Skeletons"}, 3.0, None)}
-CONFUSED = {"Bowler": {"ElixirGolem", "Golem", "IceGolemite", "ElectroGiant", "Giant", "GiantSkeleton", "Pekka", "MegaKnight"}, "Witch": {"Musketeer", "WitchMother", "DarkWitch", "Wizard"}, "SkeletonWarriors": {"Barbarians", "Knight", "Skeletons", "SkeletonArmy", "EliteBarbarians"}}
+CONFUSED = {"Bowler": {"ElixirGolem", "Golem", "IceGolemite", "ElectroGiant", "Giant", "GiantSkeleton", "Pekka", "MegaKnight"}, "Witch": {"Musketeer", "WitchMother", "DarkWitch", "Wizard"}, "SkeletonWarriors": {"Barbarians", "Knight", "Skeletons", "SkeletonArmy", "EliteBarbarians", "Wallbreakers"}}
 FRESH = 4.0
 HOLD = 2.0
 NEW = 8.0

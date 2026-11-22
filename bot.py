@@ -230,7 +230,7 @@ def main():
                     log_timing(card, frame_time - when, ((wx - 9.0) ** 2 + (wy - 29.0) ** 2) ** 0.5)
                     waiting_for.remove(w)
             units = [e for e in units if e.own or e.spell] + [s.unit for s in stable]
-            for name, gx, gy in obs.update(detected):
+            for name, gx, gy in obs.update(detected, {s[0] for s in track.tracks}):
                 print(readable(f"         Enemy plays {name}, now has ~{z['enemy'].elixir:.1f} elixir"))
                 enemy_counts[name] += 1
                 if replay:

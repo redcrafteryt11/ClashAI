@@ -306,7 +306,7 @@ def graveyard(state):
         return None
     left = x < CENTER_X
     gx = (GRAVEYARD_LEFT if left else GRAVEYARD_RIGHT)[0]
-    if any(not e.own and e.name == "BombTower" and e.y < 16.0 and abs(e.x - gx) < 6.5 for e in state.units):
+    if any(not e.own and e.name == "BombTower" and e.y < 16.0 and abs(e.x - gx) < 7.5 for e in state.units):
         return None
     _last["Graveyard"] = time.time()
     stands = state.tower_hp_left if left else state.tower_hp_right

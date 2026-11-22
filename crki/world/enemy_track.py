@@ -14,7 +14,7 @@ PARAMS = Path(__file__).resolve().parents[2] / "data" / "model" / "tracking.json
 ALPHA, BETA = json.loads(PARAMS.read_text()) if PARAMS.exists() else (0.65, 0.15)
 RECORD = Path(__file__).resolve().parents[2] / "data" / "debug" / "tracks.jsonl"
 MAX_PREDICTION = 1.6
-DEEP = 19.5
+DEEP = 16.5
 APPEARING = {"Miner", "MightyMiner", "GoblinDrill", "Goblins", "SpearGoblins", "Skeletons", "Bats", "GoblinBarrel"}
 
 

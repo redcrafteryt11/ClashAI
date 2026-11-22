@@ -46,7 +46,7 @@ class Move:
     goal: int = -1
 
 
-GRAVEYARD_LEFT, GRAVEYARD_RIGHT = (2.0, 6.5), (16.0, 6.5)
+GRAVEYARD_LEFT, GRAVEYARD_RIGHT = (2.0, 9.5), (16.0, 9.5)
 TOWERS = ((1.5, 21.0, 5.5, 25.0), (12.5, 21.0, 16.5, 25.0), (6.5, 25.0, 11.5, 31.0))
 
 

@@ -6,7 +6,8 @@ from crki.cards import all_cards
 WATCH_Y = 8.0
 FULL = 9.5
 LEAK_WAIT = 0.8
-IDLE = ("Giant", "Witch", "Bowler", "SkeletonWarriors")
+IDLE = ("Giant", "Witch", "Bowler")
+GIANT_BRIDGE = 8.0
 BACK_Y = 29.5
 
 
@@ -71,11 +72,13 @@ def _snap(move):
 def adjust(move, state):
     if not move or not move.reason.startswith("Replay"):
         return move
-    if _wait(move) >= LEAK_WAIT and state.elixir >= FULL - 0.6:
-        return idle(state)
+    if _wait(move) >= LEAK_WAIT:
+        return idle(state) if state.elixir >= FULL - 0.6 else None
     k = _k(move.card)
     if not k:
         return move
+    if move.card == "Giant" and state.elixir < GIANT_BRIDGE:
+        return None
     move = _snap(move)
     offensive = move.card == "Giant" or (not k.spell and move.y < 20.0)
     if offensive and state.elixir - k.cost < reserve(state):
