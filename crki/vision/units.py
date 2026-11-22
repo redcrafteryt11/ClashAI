@@ -15,6 +15,7 @@ ORDER = ("TensorrtExecutionProvider", "CUDAExecutionProvider", "DmlExecutionProv
 WIDTH, HEIGHT = 608, 1080
 Y_START, Y_END = 0.05, 0.80
 MIN_CONF = 0.35
+ENEMY_CONF = 0.5
 TOWER_ZONES = ((1.0, 5.0, 6.0, 11.0), (12.0, 5.0, 17.0, 11.0), (6.0, 0.0, 12.0, 6.0), (1.0, 21.0, 6.0, 27.0), (12.0, 21.0, 17.0, 27.0), (6.0, 26.0, 12.0, 32.0))
 IGNORE = {"giant_snowball", "royal_guardian"}
 
@@ -97,5 +98,7 @@ class UnitDetector:
         outcome = []
         for (raw, name, air, fx, fy, box, confident), enemy_side in zip(candidates, sides):
             enemy = (bool(self.own_units) and name not in self.own_units) or enemy_side
+            if enemy and confident < ENEMY_CONF:
+                continue
             outcome.append((Unit(name, fx, fy, air, not enemy, raw), box, confident))
         return outcome
