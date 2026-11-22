@@ -15,7 +15,7 @@ from crki.emulator.gpg import Emulator
 from crki.emulator.mouse import Mouse
 from crki.brain.general import decide, defend
 from crki.brain.counter import graveyard_reserved, giant_placed, counter_move
-from crki.brain.plan import FULL, adjust, idle
+from crki.brain.plan import FULL, HEALTH, adjust, check_value, idle
 from crki.brain.spell import verify as check_spell
 from crki.brain.replay_brain import MODEL, ReplayDecider
 from crki.brain.rules import State
@@ -221,6 +221,7 @@ def main():
             raw_units = units
             stable = etrack.update(units, [c for _, _, c in detected])
             z["goals"] = {s.id: s.first for s in stable}
+            HEALTH.update(stable, time.time())
             for w in list(waiting_for):
                 card, wx, wy, when = w
                 if time.time() - when > 3.0:
@@ -263,7 +264,7 @@ def main():
                     pass
                 elif replay:
                     danger = any(not e.own and e.name in all_cards() and all_cards()[e.name].targets_buildings and e.y >= 12 for e in units)
-                    emergency = defend(state)
+                    emergency = check_value(defend(state), state, stable)
                     across = any(not e.own and e.y >= 17 for e in units)
                     move = emergency if emergency and (danger or across) else adjust(replay.decide(state, game_time, offense=not danger), state)
                     if not move and state.elixir >= FULL:

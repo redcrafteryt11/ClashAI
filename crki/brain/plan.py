@@ -81,3 +81,95 @@ def adjust(move, state):
     if offensive and state.elixir - k.cost < reserve(state):
         return None
     return move
+
+
+TOWER_DPS = 53.0
+OWN_TOWERS = ((3.5, 23.0), (14.5, 23.0))
+TOWER_RANGE = 7.5
+BIG_HP = 1200
+SAVE = {"Tesla": "ground", "Witch": "air"}
+
+
+class Health:
+    def __init__(self):
+        self.shot = {}
+        self.last = None
+
+    def update(self, tracks, now):
+        dt = 0.0 if self.last is None else min(now - self.last, 0.5)
+        self.last = now
+        alive = {s.id for s in tracks}
+        for tx, ty in OWN_TOWERS:
+            inside = [s for s in tracks if (s.unit.x - tx) ** 2 + (s.unit.y - ty) ** 2 <= TOWER_RANGE ** 2]
+            for s in inside:
+                self.shot[s.id] = self.shot.get(s.id, 0.0) + dt / len(inside)
+        self.shot = {i: v for i, v in self.shot.items() if i in alive}
+
+    def left(self, s):
+        k = _k(s.unit.name)
+        if not k or not k.hp:
+            return 1.0
+        return max(0.0, 1.0 - self.shot.get(s.id, 0.0) * TOWER_DPS / k.hp)
+
+
+HEALTH = Health()
+
+
+def important(name):
+    k = _k(name)
+    return bool(k) and (k.targets_buildings or k.hp >= BIG_HP)
+
+
+def _wincons(enemy):
+    try:
+        deck, locked = enemy.deck, enemy.locked
+    except AttributeError:
+        return []
+    return [n for n in deck if n not in locked and _k(n) and (important(n) or (_k(n).flies and _k(n).cost >= 4))]
+
+
+def _saved(card, target, enemy):
+    need = SAVE.get(card)
+    if not need:
+        return False
+    t = _k(target)
+    if need == "ground" and t and t.targets_buildings:
+        return False
+    if need == "air" and t and t.flies:
+        return False
+    for n in _wincons(enemy):
+        k = _k(n)
+        if need == "ground" and k.targets_buildings and not k.flies:
+            return True
+        if need == "air" and k.flies:
+            return True
+    return False
+
+
+def worth(card, s, state):
+    k, t = _k(card), _k(s.unit.name)
+    if not k or not t or k.spell:
+        return True
+    left = HEALTH.left(s)
+    if left < 0.25 and k.cost >= 3:
+        return False
+    if not important(s.unit.name):
+        same = sum(1 for e in state.units if not e.own and e.name == s.unit.name and abs(e.x - s.unit.x) < 3 and abs(e.y - s.unit.y) < 3)
+        value = t.cost * left * min(same / max(t.count, 1), 1.0)
+        if k.cost > value + 1.5:
+            return False
+    return not _saved(card, s.unit.name, state.enemy)
+
+
+def check_value(move, state, tracks):
+    if not move or move.card == "Graveyard" or move.reason.startswith(("Replay", "Elixir full")):
+        return move
+    m = re.search(r"(?:pulls|shoots|vs) (\w+)", move.reason)
+    if not m:
+        return move
+    name = m.group(1)
+    near = [s for s in tracks if s.unit.name == name]
+    if not near:
+        return move
+    s = min(near, key=lambda s: (s.unit.x - move.x) ** 2 + (s.unit.y - move.y) ** 2)
+    return move if worth(move.card, s, state) else None

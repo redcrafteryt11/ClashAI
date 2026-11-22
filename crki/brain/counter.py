@@ -4,6 +4,7 @@ from crki.deck import NAME
 from crki.cards import all_cards
 from crki.timings import time_to_effect
 from crki.brain.general import building_spot, before_tower
+from crki.brain.plan import worth
 
 CENTER_X = 9.0
 REACTION = 1.0
@@ -182,7 +183,7 @@ def _table(state, tracks, answered):
         modes, start = COUNTERS[s.unit.name]
         for mode in modes:
             card, place = MODES[mode]
-            if not _ready(state, card) or not (p := place(s, time_to_effect(card, s.unit.x, s.unit.y), start)):
+            if not _ready(state, card) or not worth(card, s, state) or not (p := place(s, time_to_effect(card, s.unit.x, s.unit.y), start)):
                 continue
             answered.add(s.id, time_to_effect(card) + 1.0)
             return Move(card, *clamp_place(*p, all_cards()[card].spell), f"Counter: {card} vs {s.unit.name}", s.id)
