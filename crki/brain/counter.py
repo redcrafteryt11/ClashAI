@@ -298,8 +298,11 @@ def graveyard(state):
     x = _giant_at_tower(state)
     if x is None:
         return None
-    _last["Graveyard"] = time.time()
     left = x < CENTER_X
+    gx = (GRAVEYARD_LEFT if left else GRAVEYARD_RIGHT)[0]
+    if any(not e.own and e.name == "BombTower" and e.y < 16.0 and abs(e.x - gx) < 6.5 for e in state.units):
+        return None
+    _last["Graveyard"] = time.time()
     stands = state.tower_hp_left if left else state.tower_hp_right
     if stands:
         return Move("Graveyard", *clamp_place(*(GRAVEYARD_LEFT if left else GRAVEYARD_RIGHT), True), "Graveyard on the tower")
