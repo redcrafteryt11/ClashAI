@@ -100,6 +100,11 @@ def load_one(fpath, standard):
         return standard
 
 
+def weighted(session):
+    t = session["tokens"]
+    return t["input"] + t["cacheRead"] * 0.1 + t["cacheWrite"] * 2 + t["output"] * 5
+
+
 def create():
     bot = file("bot")
     games = [json.loads(z) for z in open(bot)] if bot.exists() else []
@@ -136,6 +141,15 @@ def create():
               legend([("correct card", "blue"), ("position within 1 tile", "purple")])),
         card("Own moves per game", "How active the bot plays", lines([("Moves", "green", [sum(z["side"] == 0 for z in s["moves"]) for s in games])], lambda i: str(i + 1), maximum=max([40] + [sum(z["side"] == 0 for z in s["moves"]) for s in games]), percent=False)),
     ]
+    tokens = load_one("data/tokens.json", [])
+    if tokens:
+        last = tokens[-1]
+        names = list(last["groups"])
+        info = f"Session {last['date']}: {last['requests']} requests, about {weighted(last) / 1e6:.1f} M weighted tokens. Only counted since the last summary"
+        parts.append(card("Claude tokens: where they went", info, bars(names, [("Share", "purple", [last["groups"][n] for n in names])])))
+        if len(tokens) > 1:
+            top = max(weighted(t) for t in tokens) / 1e6
+            parts.append(card("Claude tokens per session", "Weighted tokens in millions", lines([("Tokens", "purple", [weighted(t) / 1e6 for t in tokens])], lambda i: tokens[i]["date"][5:], maximum=top * 1.1, percent=False)))
     if timings:
         text_lines = "".join(f"<tr><td>{escape(readable(k))}</td><td>{v['median']:.2f} s</td><td>{v['p10']:.2f} – {v['p90']:.2f} s</td><td>{v['count']}</td></tr>" for k, v in sorted(timings.items()))
         parts.append(card("Measured deploy times", "From calibrate.py", f"<table><tr><th>Card</th><th>Median</th><th>Range</th><th>Samples</th></tr>{text_lines}</table>"))
