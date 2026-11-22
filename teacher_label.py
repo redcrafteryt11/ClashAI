@@ -29,12 +29,13 @@ def main():
     images = [FOLDER / "images" / f"{n}.jpg" for n in names if redo or not (TEACHER / f"{n}.txt").exists()]
     print(f"Teacher labels {len(images)} images")
     model = YOLO(str(MODEL))
-    for i in range(0, len(images), 32):
-        part = images[i:i + 32]
-        for path, result in zip(part, model.predict([str(p) for p in part], imgsz=SIZE, augment=TTA, conf=0.25, iou=0.6, device=0, verbose=False, half=True)):
+    step = 4 if TTA or SIZE > 640 else 32
+    for i in range(0, len(images), step):
+        part = images[i:i + step]
+        for path, result in zip(part, model.predict([str(p) for p in part], imgsz=SIZE, augment=TTA, conf=0.25, iou=0.6, device=0, verbose=False)):
             rows = [f"{int(k)} {x:.5f} {y:.5f} {w:.5f} {h:.5f} {c:.3f}" for (x, y, w, h), k, c in zip(result.boxes.xywhn.tolist(), result.boxes.cls.tolist(), result.boxes.conf.tolist())]
             (TEACHER / f"{path.stem}.txt").write_text("\n".join(rows))
-        print(f"  {min(i + 32, len(images))}/{len(images)}", end="\r")
+        print(f"  {min(i + step, len(images))}/{len(images)}", end="\r")
     print(f"\nDone. Now: py correct.py --hard --auto-accept")
 
 
