@@ -36,7 +36,7 @@ def main():
             rows = [f"{int(k)} {x:.5f} {y:.5f} {w:.5f} {h:.5f} {c:.3f}" for (x, y, w, h), k, c in zip(result.boxes.xywhn.tolist(), result.boxes.cls.tolist(), result.boxes.conf.tolist())]
             (TEACHER / f"{path.stem}.txt").write_text("\n".join(rows))
         print(f"  {min(i + step, len(images))}/{len(images)}", end="\r")
-    print(f"\nDone. Now: py correct.py --hard --auto-accept")
+    print(f"\nDone. Now: py correct.py --grid --hard, then py correct.py --review")
 
 
 if __name__ == "__main__":
