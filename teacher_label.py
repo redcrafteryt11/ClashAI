@@ -12,6 +12,10 @@ def main():
     if not MODEL.exists():
         print(f"Missing {MODEL}: download best.pt of the teacher run from Kaggle and save it there")
         return
+    if "--test" in sys.argv:
+        box = YOLO(str(MODEL)).val(data="data/training/arena.yaml", imgsz=640, device=0, verbose=False, plots=False).box
+        print(f"TEACHER arena: mAP50 {box.map50:.3f}, mAP50-95 {box.map:.3f} (Beryx 4: 0.588 / 0.416)")
+        return
     TEACHER.mkdir(exist_ok=True)
     checked = set((FOLDER / "checked.txt").read_text().split())
     redo = "--redo" in sys.argv
