@@ -108,6 +108,10 @@ def load_one(fpath, standard):
         return standard
 
 
+def raw(session):
+    return session.get("total") or sum(session["tokens"].values())
+
+
 def weighted(session):
     t = session["tokens"]
     return t["input"] + t["cacheRead"] * 0.1 + t["cacheWrite"] * 2 + t["output"] * 5
@@ -152,10 +156,12 @@ def create():
     ]
     tokens = load_one("data/tokens.json", [])
     if tokens:
-        last = tokens[-1]
-        share = hbars(list(last["groups"].items()), "purple")
-        sessions = hbars([(f"{t['date'][5:]} · {t['requests']} req", weighted(t) / 1e6) for t in tokens[-8:]], "blue", lambda w: f"{w:.1f} M")
-        parts.append(card("Claude tokens", "Weighted tokens, only counted since the last summary of each chat", f'<div class="sub">Last session</div>{share}<div class="sub">Per session</div>{sessions}'))
+        last = next((t for t in reversed(tokens) if t.get("groups")), None)
+        share = f'<div class="sub">Last Claude session</div>{hbars(list(last["groups"].items()), "purple")}' if last else ""
+        rows = [(f"{t.get('source', 'Claude')} {t['date'][5:]}", raw(t) / 1e6) for t in tokens]
+        rows.append(("Total", sum(raw(t) for t in tokens) / 1e6))
+        sessions = hbars(rows, "blue", lambda w: f"{w:.1f} M")
+        parts.append(card("AI tokens", "Raw tokens per chat. Claude counts only since the last summary of each chat", f'{share}<div class="sub">Per chat</div>{sessions}'))
     if timings:
         text_lines = "".join(f"<tr><td>{escape(readable(k))}</td><td>{v['median']:.2f} s</td><td>{v['p10']:.2f} – {v['p90']:.2f} s</td><td>{v['count']}</td></tr>" for k, v in sorted(timings.items()))
         parts.append(card("Measured deploy times", "From calibrate.py", f"<table><tr><th>Card</th><th>Median</th><th>Range</th><th>Samples</th></tr>{text_lines}</table>"))
