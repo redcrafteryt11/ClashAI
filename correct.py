@@ -206,8 +206,7 @@ def hardest_first(pending, suggestion):
     return sorted(pending, key=lambda n: -scores[n])
 
 
-def main():
-    fast = quick_classes()
+def select_pending():
     done = set(CHECKED.read_text().split()) if CHECKED.exists() else set()
     recent = int(sys.argv[sys.argv.index("--last") + 1]) if "--last" in sys.argv else 0
     if recent:
@@ -240,6 +239,15 @@ def main():
                 last_time = t
         print(f"Thinned: images at least {DISTANCE / 1000:.0f} s apart, {len(pending)} -> {len(thinned)}")
         pending = thinned
+    return pending, done, recent
+
+
+def main():
+    if "--grid" in sys.argv:
+        from correct_grid import run
+        return run()
+    fast = quick_classes()
+    pending, done, recent = select_pending()
     suggestion = Suggestion()
     if "--hard" in sys.argv and (suggestion.e or TEACHER.exists()):
         pending = hardest_first(pending, suggestion)
