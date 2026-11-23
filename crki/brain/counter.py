@@ -265,8 +265,27 @@ def counter_move(state, tracks, answered, raw=()):
         _giant["seen"] = time.time()
     if move := ambush(state, raw) or siege(state, raw) or last_stand(state) or (NAME == "giant_gy" and arrows(state, raw, tracks)):
         return move
+    if NAME == "giant_gy" and (move := punish(state)):
+        return move
     move = _table(state, tracks, answered) if NAME == "giant_gy" else _defend(state, tracks, answered)
     return move or graveyard(state)
+
+
+PUNISH_COST = 7
+PUNISH_ENEMY = 3.0
+PUNISH_ELIXIR = 8.0
+
+
+def punish(state):
+    if not _ready(state, "Giant") or state.elixir < PUNISH_ELIXIR or time.time() - _last.get("punish", 0) < 15.0:
+        return None
+    if getattr(state.enemy, "elixir", 10.0) > PUNISH_ENEMY:
+        return None
+    tank = next((e for e in state.units if not e.own and not e.spell and e.y < 12.0 and (k := all_cards().get(e.name)) and k.cost >= PUNISH_COST and not k.building), None)
+    if not tank:
+        return None
+    _last["punish"] = time.time()
+    return Move("Giant", *clamp_place(14.5 if tank.x < CENTER_X else 3.5, 17.5), f"Punish: {tank.name} in the back, Giant on the other side")
 
 
 _giant = {}
