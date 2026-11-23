@@ -6,7 +6,8 @@ from crki.cards import all_cards
 WATCH_Y = 8.0
 FULL = 9.5
 LEAK_WAIT = 0.8
-IDLE = ("Giant", "Witch", "Bowler")
+IDLE = ("Giant", "Witch", "Bowler", "Guards")
+FULL_RESERVE = 5
 GIANT_BRIDGE = 8.0
 BACK_Y = 29.5
 
@@ -40,7 +41,9 @@ def _quiet_side(state):
 
 def idle(state):
     need = reserve(state)
-    if need >= 7:
+    if state.elixir >= FULL:
+        need = min(need, FULL_RESERVE)
+    elif need >= 7:
         return None
     x = _quiet_side(state)
     for name in IDLE:
